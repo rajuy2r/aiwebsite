@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Channel One HR workspace preview">
+<title>Channel One · People Operations</title><link rel="stylesheet" href="style.css"><script src="app.js" defer></script>
+</head>
+<body>
+<div class="shell">
+<aside class="glass sidebar"><div class="brand"><span class="logo">1</span><div>Channel One<small>People Operations</small></div></div>
+<nav aria-label="Workspace"><button data-view="Overview" aria-current="page"><span>◫</span>Overview</button><button data-view="Attendance"><span>◷</span>Attendance</button><button data-view="Leave"><span>◇</span>Leave</button><button data-view="Roster"><span>▦</span>Roster</button><button data-view="Payroll"><span>◎</span>Payroll</button></nav>
+<a class="portal" href="https://hr.channelone.news/">Open live HR portal ↗</a></aside>
+<main><header class="top"><span>Workspace / <strong id="crumb">Overview</strong></span><button class="glass theme" id="theme" type="button" aria-label="Switch to dark theme" aria-pressed="false">◐</button></header>
+<section class="glass hero"><p class="eyebrow">CHANNEL ONE HR · DEMO WORKSPACE</p><h1 id="heading">People at a glance</h1><p id="description">Track attendance, leave and shift coverage in one workspace.</p><button class="primary" data-view="Attendance" id="jump">View attendance →</button></section>
+<section class="metrics" id="metrics" aria-label="Summary"></section>
+<section class="glass records"><div class="record-head"><div><h2 id="table-title">Today's activity</h2><p>Sample data</p></div><div class="filters"><label class="sr" for="search">Search employees</label><input id="search" type="search" placeholder="Search employees"><label class="sr" for="status">Filter by status</label><select id="status"></select><button type="button" id="export">Export CSV</button></div></div>
+<div class="scroll"><table><thead><tr><th scope="col">Employee</th><th scope="col">Department</th><th scope="col" id="detail">Activity</th><th scope="col">Status</th></tr></thead><tbody id="rows"></tbody></table></div><p class="count" id="count" aria-live="polite"></p></section>
+</main></div></body></html>
