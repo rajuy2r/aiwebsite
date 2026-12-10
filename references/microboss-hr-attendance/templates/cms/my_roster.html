@@ -1,0 +1,83 @@
+{% load static %}
+<div class="dash-page-header">
+  <div>
+    <h1 class="dash-title"><i class="bi bi-person-bounding-box" style="color:#3b82f6;"></i> My Duty Roster</h1>
+    <p class="dash-sub">Your assigned duty schedule and shift assignments</p>
+  </div>
+  <div class="dash-header-actions">
+    <a class="btn btn-ghost btn-sm" hx-get="{% url 'cms:cms-roster' %}" hx-target="#tab-content" hx-swap="innerHTML">
+      <i class="bi bi-calendar2-week"></i> Full Roster
+    </a>
+  </div>
+</div>
+
+<div class="card mb-4" style="border:1px solid var(--border-color, #e5e7eb); border-radius:12px; overflow:hidden;">
+  <div class="card-header d-flex justify-content-between align-items-center bg-light px-3 py-2 border-bottom">
+    <h5 class="mb-0 fs-6 fw-bold text-secondary">
+      <i class="bi bi-clock-history me-1"></i> Upcoming & Recent Shifts
+    </h5>
+    <span class="chip" style="background:#3b82f6;color:#fff;border:none;">{{ rosters|length }} Rosters Found</span>
+  </div>
+  <div class="card-body p-0">
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0" style="font-size:14px;">
+        <thead class="table-light">
+          <tr>
+            <th class="ps-3" style="width: 140px;">Date</th>
+            <th style="width: 110px;">Day</th>
+            <th>Shift Name & Time</th>
+            <th>Note / Remark</th>
+            <th class="pe-3" style="width: 120px;">Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for r in rosters %}
+            <tr {% if r.date == today %}class="table-primary fw-bold"{% endif %}>
+              <td class="ps-3">
+                <span class="d-block text-dark">{{ r.date|date:'d M, Y' }}</span>
+                {% if r.date == today %}
+                  <span class="chip" style="background:#3b82f6;color:#fff;border:none;font-size:10px;">Today</span>
+                {% endif %}
+              </td>
+              <td>
+                <span class="text-secondary">{{ r.date|date:'l' }}</span>
+              </td>
+              <td>
+                <div class="d-flex align-items-center">
+                  <span class="chip me-2">{{ r.shift.code }}</span>
+                  <div>
+                    <strong class="text-dark d-block">{{ r.shift.name }}</strong>
+                    <small class="text-muted"><i class="bi bi-clock me-1"></i>{{ r.shift.start_time|time:'H:i' }} - {{ r.shift.end_time|time:'H:i' }}</small>
+                  </div>
+                </div>
+              </td>
+              <td>
+                {% if r.note %}
+                  <span class="text-dark"><i class="bi bi-info-circle me-1 text-primary"></i>{{ r.note }}</span>
+                {% else %}
+                  <span class="text-muted">—</span>
+                {% endif %}
+              </td>
+              <td class="pe-3">
+                {% if r.date < today %}
+                  <span class="status-pill" style="background:var(--surface-2);color:var(--text-soft);">Completed</span>
+                {% elif r.date == today %}
+                  <span class="status-pill status-success">Current Shift</span>
+                {% else %}
+                  <span class="status-pill status-pending">Upcoming</span>
+                {% endif %}
+              </td>
+            </tr>
+          {% empty %}
+            <tr>
+              <td colspan="5" class="text-center text-muted py-4">
+                <i class="bi bi-calendar-x d-block fs-3 mb-2 text-secondary"></i>
+                No duty roster shifts assigned at this time.
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>

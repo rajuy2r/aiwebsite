@@ -1,0 +1,20 @@
+{% extends 'base.html' %}
+{% block title %}Monthly attendance export{% endblock %}
+{% block extra_head %}
+  {% if not ready and not failed %}<meta http-equiv="refresh" content="4">{% endif %}
+{% endblock %}
+{% block tab_content %}
+<section class="card"><div class="card-body">
+  <h2>Monthly attendance export · {{ month }}</h2>
+  {% if failed %}
+    <p>The reports could not be generated. Return to Attendance and try again.</p>
+  {% elif ready %}
+    <p>Your reports are ready. If the download does not start automatically, use the button below.</p>
+    <a href="?download=1" class="btn btn-success" id="attendanceZipDownload">Download ZIP</a>
+    <script>window.location.assign(document.getElementById('attendanceZipDownload').href);</script>
+  {% else %}
+    <p role="status">Preparing one PDF per employee. Keep this page open for the download.</p>
+  {% endif %}
+  <a href="{% url 'cms:cms-attendance' %}" class="btn btn-outline-secondary">Back to Attendance</a>
+</div></section>
+{% endblock %}

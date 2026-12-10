@@ -1,0 +1,40 @@
+<div class="dash-page-header">
+  <div><h1 class="dash-title"><i class="bi bi-file-earmark-spreadsheet text-primary"></i> My Attendance Report</h1>
+  <p class="dash-sub">Review and download only your own ZKTeco attendance records.</p></div>
+  <div class="dash-header-actions"><a class="btn btn-success btn-sm" href="{% url 'cms:cms-my-attendance-export-pdf' %}?from={{ from_date|date:'Y-m-d' }}&amp;to={{ to_date|date:'Y-m-d' }}"><i class="bi bi-file-earmark-pdf me-1"></i>Official PDF</a> <a class="btn btn-outline-success btn-sm" href="{% url 'cms:cms-my-attendance-export' %}?from={{ from_date|date:'Y-m-d' }}&amp;to={{ to_date|date:'Y-m-d' }}">CSV</a></div>
+</div>
+
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:18px;">
+  <div class="card p-3"><small class="text-muted">Records</small><strong class="fs-4">{{ total_records }}</strong></div>
+  <div class="card p-3"><small class="text-muted">Total Worked</small><strong class="fs-4">{{ worked_display }}</strong></div>
+  <div class="card p-3"><small class="text-muted">Overtime</small><strong class="fs-4">{{ overtime_display }}</strong></div>
+  <div class="card p-3"><small class="text-muted">Total Hours Below Duty</small><strong class="fs-4 {% if short_count %}text-danger{% endif %}">{{ short_duty_display }}</strong></div>
+  <div class="card p-3"><small class="text-muted">Below Shift Target</small><strong class="fs-4">{{ short_count }}</strong></div>
+  <div class="card p-3"><small class="text-muted">Absent</small><strong class="fs-4">{{ absent_count }}</strong></div>
+  <div class="card p-3"><small class="text-muted">Weekly Days Off</small><strong class="fs-4">{{ day_off_count }}</strong></div>
+</div>
+
+<div class="card mb-3"><div class="card-body">
+  <form hx-get="{% url 'cms:cms-my-attendance' %}" hx-target="#tab-content" hx-swap="innerHTML" class="d-flex flex-wrap align-items-end gap-2">
+    <div><label class="form-label">From</label><input type="date" name="from" class="form-control" value="{{ from_date|date:'Y-m-d' }}"></div>
+    <div><label class="form-label">To</label><input type="date" name="to" class="form-control" value="{{ to_date|date:'Y-m-d' }}"></div>
+    <button class="btn btn-primary btn-sm">Show Report</button>
+  </form>
+</div></div>
+
+<div class="card"><div class="card-body p-0"><div class="table-responsive">
+  <table class="table table-hover table-sm align-middle mb-0" style="min-width:1050px;font-size:12px;">
+    <thead><tr><th>Date</th><th>Shift</th><th>Clock In</th><th>Clock Out</th><th>Duty Target</th><th>Worked</th><th>Overtime</th><th>Late</th><th>Status</th></tr></thead>
+    <tbody>{% for row in records %}
+      <tr><td>{{ row.date|date:'Y-m-d' }} · {{ row.weekday }}</td><td>{{ row.timetable|default:'—' }}</td>
+      <td>{{ row.clock_in|time:'H:i'|default:'—' }}</td><td>{{ row.clock_out|time:'H:i'|default:'—' }}{% if row.clock_out_next_day %}<small class="text-info"> next day</small>{% endif %}</td>
+      <td>{{ row.effective_duty_display }}</td><td><strong>{{ row.total_hours_display }}</strong></td>
+      <td>{% if row.overtime_minutes %}<span class="text-success">{{ row.overtime_display }}</span>{% else %}—{% endif %}</td>
+      <td>{% if row.late_minutes %}<span class="text-warning">{{ row.late_minutes }} min</span>{% else %}—{% endif %}</td>
+      <td><span class="{% if row.report_status == 'Absent' or row.short_minutes and row.report_status != 'Worked on Day Off' %}text-danger{% elif row.report_status == 'Approved leave' %}text-primary{% else %}text-success{% endif %}">{{ row.report_status }}</span></td></tr>
+    {% empty %}<tr><td colspan="9" class="text-center p-4 text-muted">{% if employee %}No attendance records in this date range.{% else %}Your account is not linked to a ZKTeco employee ID yet. Contact HR to link it.{% endif %}</td></tr>{% endfor %}</tbody>
+    <tfoot class="table-light"><tr><th colspan="5" class="text-end">Selected report period totals</th><th>{{ worked_display }}</th><th></th><th></th><th class="text-danger">{{ short_duty_display }}</th></tr></tfoot>
+  </table>
+</div></div>
+{% if records.has_other_pages %}<div class="card-footer d-flex gap-2 justify-content-end">{% if records.has_previous %}<a class="btn btn-sm btn-outline-secondary" hx-get="?from={{ from_date|date:'Y-m-d' }}&to={{ to_date|date:'Y-m-d' }}&page={{ records.previous_page_number }}" hx-target="#tab-content" hx-swap="innerHTML">Previous</a>{% endif %}<span class="align-self-center">Page {{ records.number }} / {{ records.paginator.num_pages }}</span>{% if records.has_next %}<a class="btn btn-sm btn-outline-secondary" hx-get="?from={{ from_date|date:'Y-m-d' }}&to={{ to_date|date:'Y-m-d' }}&page={{ records.next_page_number }}" hx-target="#tab-content" hx-swap="innerHTML">Next</a>{% endif %}</div>{% endif %}
+</div>

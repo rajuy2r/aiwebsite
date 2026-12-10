@@ -1,0 +1,159 @@
+<div class="dash-page-header">
+  <div>
+    <h1 class="dash-title"><i class="bi bi-clock-history text-primary"></i> Attendance · Total Time Card</h1>
+    <p class="dash-sub">Enter the first clock-in and last clock-out shown in ZKTeco. Duty time, lateness, overtime and short hours are calculated from the assigned timetable.</p>
+  </div>
+  <div class="dash-header-actions">
+    <a class="btn btn-outline-secondary btn-sm" hx-get="{% url 'cms:cms-shift-manage' %}" hx-target="#tab-content" hx-swap="innerHTML">Manage Shifts</a>
+    <a class="btn btn-outline-secondary btn-sm" hx-get="{% url 'cms:cms-shift-change' %}" hx-target="#tab-content" hx-swap="innerHTML">Shift Change Requests</a>
+    <a class="btn btn-success btn-sm" href="{% url 'cms:cms-attendance-export-pdf' %}?from={{ from_date|date:'Y-m-d' }}&amp;to={{ to_date|date:'Y-m-d' }}&amp;employee={{ employee_filter }}&amp;department={{ department_filter|urlencode }}"><i class="bi bi-file-earmark-pdf me-1"></i>Official PDF</a>
+    <a class="btn btn-outline-success btn-sm" href="{% url 'cms:cms-attendance-export' %}?from={{ from_date|date:'Y-m-d' }}&amp;to={{ to_date|date:'Y-m-d' }}&amp;employee={{ employee_filter }}&amp;department={{ department_filter|urlencode }}">CSV</a>
+    <button class="btn btn-primary btn-sm" type="button" onclick="attendanceResetForm();document.getElementById('attendanceFormOverlay').classList.remove('hidden')"><i class="bi bi-plus-lg me-1"></i> Add Attendance</button>
+  </div>
+</div>
+
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:12px;margin-bottom:18px;">
+  <div class="card p-3"><small class="text-muted">Report Rows</small><strong class="fs-4">{{ total_records }}</strong></div>
+  <div class="card p-3"><small class="text-muted">Total Working Hours</small><strong class="fs-4">{{ worked_total_display }}</strong></div>
+  <div class="card p-3"><small class="text-muted">Late Employees</small><strong class="fs-4 {% if late_count %}text-warning{% endif %}">{{ late_count }}</strong></div>
+  <div class="card p-3"><small class="text-muted">Overtime Total</small><strong class="fs-4 text-success">{{ overtime_display }}</strong></div>
+  <div class="card p-3"><small class="text-muted">Below Target Hours</small><strong class="fs-4 {% if short_count %}text-danger{% endif %}">{{ short_count }}</strong></div>
+  <div class="card p-3"><small class="text-muted">Total Hours Below Duty</small><strong class="fs-4 {% if short_count %}text-danger{% endif %}">{{ short_duty_display }}</strong></div>
+  <div class="card p-3"><small class="text-muted">Absent</small><strong class="fs-4 {% if absent_count %}text-danger{% endif %}">{{ absent_count }}</strong></div>
+  <div class="card p-3"><small class="text-muted">Weekly Days Off</small><strong class="fs-4">{{ day_off_count }}</strong></div>
+</div>
+
+<div class="card mb-3"><div class="card-body">
+  <h2 class="h5">Roster Day Off</h2>
+  <form method="post" action="{% url 'cms:cms-attendance-roster-day-off' %}" class="d-flex flex-wrap align-items-end gap-2">
+    {% csrf_token %}
+    <div><label class="form-label" for="rosterOffEmployee">Employee</label>
+      <select class="form-select" id="rosterOffEmployee" name="employee" required>
+        <option value="">Select employee</option>
+        {% for person in employees %}<option value="{{ person.id }}">{{ person.employee_code }} · {{ person.name }}</option>{% endfor %}
+      </select>
+    </div>
+    <div><label class="form-label" for="rosterOffDate">Day off date</label>
+      <input class="form-control" type="date" id="rosterOffDate" name="off_date" value="{{ from_date|date:'Y-m-d' }}" min="1900-01-01" max="9998-12-31" required>
+    </div>
+    <button type="submit" class="btn btn-primary btn-sm">Save Roster Day Off</button>
+  </form>
+  <p class="text-muted small mt-2">Saving another date in the same Monday–Sunday week replaces that employee’s day off for that week.</p>
+  <h3 class="h6 mt-3">Week of {{ roster_week|date:'d M Y' }}</h3>
+  {% for entry in roster_days_off %}
+  <form method="post" action="{% url 'cms:cms-attendance-roster-day-off' %}" class="d-flex flex-wrap align-items-center gap-2 mb-2">
+    {% csrf_token %}
+    <input type="hidden" name="employee" value="{{ entry.employee_id }}">
+    <input type="hidden" name="off_date" value="{{ entry.off_date|date:'Y-m-d' }}">
+    <span>{{ entry.employee.employee_code }} · {{ entry.employee.name }} · {{ entry.off_date|date:'l, d M' }}</span>
+    <button class="btn btn-outline-danger btn-sm" name="action" value="remove">Remove</button>
+  </form>
+  {% empty %}<p class="text-muted small">No roster days off saved for this week.</p>{% endfor %}
+  <details class="mt-3">
+  <summary>Recurring default or Automatic</summary>
+  <form method="post" action="{% url 'cms:cms-attendance-weekly-day-off' %}" class="d-flex flex-wrap align-items-end gap-2">
+    {% csrf_token %}
+    <div><label class="form-label" for="weeklyOffEmployee">Employee</label>
+      <select class="form-select" id="weeklyOffEmployee" name="employee" required>
+        <option value="">Select employee</option>
+        {% for person in employees %}
+          <option value="{{ person.id }}" data-weekday="{{ person.weekly_day_off|default_if_none:'' }}">{{ person.employee_code }} · {{ person.name }} ({{ person.get_weekly_day_off_display|default_if_none:'Automatic' }})</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div><label class="form-label" for="weeklyOffWeekday">Weekly day off</label>
+      <select class="form-select" id="weeklyOffWeekday" name="weekday">
+        <option value="">Automatic</option>
+        {% for value, label in weekly_day_off_choices %}<option value="{{ value }}">{{ label }}</option>{% endfor %}
+      </select>
+    </div>
+    <button type="submit" class="btn btn-primary btn-sm">Save Weekly Day Off</button>
+  </form>
+  <p class="text-muted small mb-0 mt-2">Roster dates take priority. Automatic uses the first qualifying absence in weeks without a saved date.</p>
+  <script>
+    document.getElementById('weeklyOffEmployee').addEventListener('change', function () {
+      document.getElementById('weeklyOffWeekday').value = this.selectedOptions[0].dataset.weekday || '';
+    });
+  </script>
+  </details>
+</div></div>
+
+<div class="card mb-3"><div class="card-body">
+  <form method="post" action="{% url 'cms:cms-attendance-export-monthly' %}" class="d-flex flex-wrap align-items-end gap-2 mb-3">
+    {% csrf_token %}
+    <div><label class="form-label" for="attendanceExportMonth">Report month</label><input type="month" class="form-control" id="attendanceExportMonth" name="month" value="{{ from_date|date:'Y-m' }}" required></div>
+    <button type="submit" class="btn btn-success btn-sm"><i class="bi bi-file-earmark-zip me-1"></i>Download All Employee PDFs</button>
+    <span class="text-muted small">One PDF per employee in a ZIP, including employees with no attendance records.</span>
+  </form>
+  <form hx-get="{% url 'cms:cms-attendance' %}" hx-target="#tab-content" hx-swap="innerHTML" class="d-flex flex-wrap align-items-end gap-2">
+    <div><label class="form-label">Date from</label><input type="date" class="form-control" name="from" value="{{ from_date|date:'Y-m-d' }}"></div>
+    <div><label class="form-label">Date to</label><input type="date" class="form-control" name="to" value="{{ to_date|date:'Y-m-d' }}"></div>
+    <div><label class="form-label">Employee</label><select name="employee" class="form-select"><option value="">All employees</option>{% for person in employees %}<option value="{{ person.id }}" {% if employee_filter == person.id|stringformat:'s' %}selected{% endif %}>{{ person.office_id }} · {{ person.full_name }}</option>{% endfor %}</select></div>
+    <div><label class="form-label">Department</label><input class="form-control" name="department" list="attendanceDepartments" value="{{ department_filter }}" placeholder="All departments"><datalist id="attendanceDepartments">{% for item in departments %}<option value="{{ item }}">{% endfor %}</datalist></div>
+    <button class="btn btn-primary btn-sm">Search</button>
+    <a class="btn btn-ghost btn-sm" hx-get="{% url 'cms:cms-attendance' %}" hx-target="#tab-content" hx-swap="innerHTML">Today</a>
+  </form>
+</div></div>
+
+<div class="card"><div class="card-body p-0"><div class="table-responsive">
+  <table class="table table-hover table-sm align-middle mb-0" style="min-width:1550px;font-size:12px;">
+    <thead><tr><th>Employee ID</th><th>First Name</th><th>Department</th><th>Date</th><th>Weekday</th><th>Timetable</th><th>Check In</th><th>Check Out</th><th>Duty</th><th>Break</th><th>Work Day</th><th>Clock In</th><th>Clock Out</th><th>Total Hrs</th><th>Overtime</th><th>Late</th><th>Status</th><th>Actions</th></tr></thead>
+    <tbody>
+    {% for row in records %}
+      <tr>
+        <td>{{ row.employee.office_id }}</td><td><strong>{{ row.employee.full_name }}</strong></td><td>{{ row.department|default:'—' }}</td>
+        <td>{{ row.date|date:'Y-m-d' }}</td><td>{{ row.weekday }}</td><td>{{ row.timetable|default:'—' }}</td>
+        <td>{{ row.scheduled_check_in|time:'H:i'|default:'—' }}</td><td>{{ row.scheduled_check_out|time:'H:i'|default:'—' }}{% if row.clock_out_next_day %}<small class="d-block text-info">Next day</small>{% endif %}</td>
+        <td>{{ row.effective_duty_display }}</td><td>{{ row.break_duration_display }}</td><td>{{ row.work_day }}</td>
+        <td>{{ row.clock_in|time:'H:i'|default:'—' }}</td><td>{{ row.clock_out|time:'H:i'|default:'—' }}</td><td><strong>{{ row.total_hours_display }}</strong></td>
+        <td>{% if row.overtime_minutes %}<span class="text-success">{{ row.overtime_display }}</span>{% else %}—{% endif %}</td>
+        <td>{% if row.late_minutes %}<span class="text-warning">{{ row.late_minutes }} min</span>{% else %}—{% endif %}</td>
+        <td><span class="{% if row.report_status == 'Absent' or row.short_minutes and row.report_status != 'Worked on Day Off' %}text-danger{% elif row.report_status == 'Approved leave' %}text-primary{% else %}text-success{% endif %}">{{ row.report_status }}</span></td>
+        <td class="text-nowrap">
+          {% if not row.report_only %}
+          <button type="button" class="btn btn-outline-warning btn-sm" title="Correct shift" data-id="{{ row.id }}" data-employee="{{ row.employee_id }}" data-date="{{ row.date|date:'Y-m-d' }}" data-department="{{ row.department }}" data-timetable="{{ row.timetable }}" data-shift="{{ row.shift_id|default:'' }}" data-scheduled-in="{{ row.scheduled_check_in|time:'H:i'|default:'' }}" data-scheduled-out="{{ row.scheduled_check_out|time:'H:i'|default:'' }}" data-break="{% if row.break_duration_minutes != None %}{{ row.break_duration_display }}{% endif %}" data-work-day="{{ row.work_day }}" data-clock-in="{{ row.clock_in|time:'H:i'|default:'' }}" data-clock-out="{{ row.clock_out|time:'H:i'|default:'' }}" data-next-day="{{ row.clock_out_next_day|yesno:'true,false' }}" data-source="{{ row.source }}" data-note="{{ row.note }}" onclick="attendanceCorrectShift(this)"><i class="bi bi-arrow-left-right"></i> Shift</button>
+          <button type="button" class="btn btn-outline-primary btn-sm" title="Edit" data-id="{{ row.id }}" data-employee="{{ row.employee_id }}" data-date="{{ row.date|date:'Y-m-d' }}" data-department="{{ row.department }}" data-timetable="{{ row.timetable }}" data-shift="{{ row.shift_id|default:'' }}" data-scheduled-in="{{ row.scheduled_check_in|time:'H:i'|default:'' }}" data-scheduled-out="{{ row.scheduled_check_out|time:'H:i'|default:'' }}" data-break="{% if row.break_duration_minutes != None %}{{ row.break_duration_display }}{% endif %}" data-work-day="{{ row.work_day }}" data-clock-in="{{ row.clock_in|time:'H:i'|default:'' }}" data-clock-out="{{ row.clock_out|time:'H:i'|default:'' }}" data-next-day="{{ row.clock_out_next_day|yesno:'true,false' }}" data-source="{{ row.source }}" data-note="{{ row.note }}" onclick="attendanceEdit(this)"><i class="bi bi-pencil"></i></button>
+          <form class="d-inline" hx-post="{% url 'cms:cms-attendance-delete' pk=row.id %}" hx-target="#tab-content" hx-swap="innerHTML" onsubmit="return confirm('Delete this attendance record?')">{% csrf_token %}<button class="btn btn-outline-danger btn-sm" title="Delete"><i class="bi bi-trash"></i></button></form>
+          {% endif %}
+        </td>
+      </tr>
+    {% empty %}<tr><td colspan="18" class="text-center p-4 text-muted">No attendance records for this filter.</td></tr>{% endfor %}
+    </tbody>
+    <tfoot class="table-light"><tr><th colspan="13" class="text-end">Selected report period totals</th><th>{{ worked_total_display }}</th><th></th><th></th><th class="text-danger">{{ short_duty_display }}</th><th></th></tr></tfoot>
+  </table>
+</div></div>
+{% if records.has_other_pages %}<div class="card-footer d-flex gap-2 justify-content-end">{% if records.has_previous %}<a class="btn btn-sm btn-outline-secondary" hx-get="?from={{ from_date|date:'Y-m-d' }}&to={{ to_date|date:'Y-m-d' }}&employee={{ employee_filter }}&department={{ department_filter|urlencode }}&page={{ records.previous_page_number }}" hx-target="#tab-content" hx-swap="innerHTML">Previous</a>{% endif %}<span class="align-self-center">Page {{ records.number }} / {{ records.paginator.num_pages }}</span>{% if records.has_next %}<a class="btn btn-sm btn-outline-secondary" hx-get="?from={{ from_date|date:'Y-m-d' }}&to={{ to_date|date:'Y-m-d' }}&employee={{ employee_filter }}&department={{ department_filter|urlencode }}&page={{ records.next_page_number }}" hx-target="#tab-content" hx-swap="innerHTML">Next</a>{% endif %}</div>{% endif %}
+</div>
+
+<div class="modal-overlay hidden" id="attendanceFormOverlay" onclick="if(event.target===this)this.classList.add('hidden')">
+  <div class="modal-box" style="max-width:850px;width:96%;">
+    <div class="modal-header"><h3 id="attendanceFormTitle">Add ZKTeco Time Card Record</h3><button type="button" class="modal-close" onclick="document.getElementById('attendanceFormOverlay').classList.add('hidden')">&times;</button></div>
+    <form id="attendanceForm" hx-post="{% url 'cms:cms-attendance-save' %}" hx-target="#tab-content" hx-swap="innerHTML">
+      {% csrf_token %}<input type="hidden" name="attendance_id" id="attendanceId">
+      <div class="row g-3">
+        <div class="col-md-6"><label class="form-label fw-bold">Employee</label><select name="employee_id" id="attendanceEmployee" class="form-select" required><option value="">Select employee</option>{% for person in employees %}<option value="{{ person.id }}">{{ person.office_id }} · {{ person.full_name }}</option>{% endfor %}</select></div>
+        <div class="col-md-3"><label class="form-label fw-bold">Date</label><input type="date" name="date" id="attendanceDate" class="form-control" required></div>
+        <div class="col-md-3"><label class="form-label fw-bold">Work Day</label><select name="work_day" id="attendanceWorkDay" class="form-select"><option value="1">1.0</option><option value="0.5">0.5</option><option value="0">0</option></select></div>
+        <div class="col-md-6"><label class="form-label fw-bold">Department</label><input name="department" id="attendanceDepartment" class="form-control" list="attendanceDepartments" maxlength="120"></div>
+        <div class="col-md-6"><label class="form-label fw-bold">Timetable / Shift</label><select name="shift_id" id="attendanceShift" class="form-select" onchange="attendanceShiftChanged()"><option value="">Custom / no saved shift</option>{% for shift in shifts %}<option value="{{ shift.id }}" data-start="{{ shift.start_time|time:'H:i' }}" data-end="{{ shift.end_time|time:'H:i' }}" data-break="{{ shift.break_duration_minutes }}" data-flexible="{{ shift.is_flexible_24h|yesno:'true,false' }}">{% if shift.is_flexible_24h %}{{ shift.name }} · any start within 24h{% else %}{{ shift.name }} · {{ shift.start_time|time:'H:i' }}–{{ shift.end_time|time:'H:i' }}{% if shift.end_time < shift.start_time %} next day{% endif %}{% endif %} · target {{ shift.duty_hours }}h</option>{% endfor %}</select><input name="timetable" id="attendanceTimetable" class="form-control mt-2" placeholder="Optional custom timetable name"></div>
+        <div class="col-md-3"><label class="form-label fw-bold">Scheduled Check In</label><input type="time" name="scheduled_check_in" id="attendanceScheduledIn" class="form-control"></div>
+        <div class="col-md-3"><label class="form-label fw-bold">Scheduled Check Out</label><input type="time" name="scheduled_check_out" id="attendanceScheduledOut" class="form-control"></div>
+        <div class="col-md-3"><label class="form-label fw-bold">First Clock In</label><input type="time" name="clock_in" id="attendanceClockIn" class="form-control"></div>
+        <div class="col-md-3"><label class="form-label fw-bold">Last Clock Out</label><input type="time" name="clock_out" id="attendanceClockOut" class="form-control"></div>
+        <div class="col-md-6 d-flex align-items-end"><label class="form-check mb-2"><input type="checkbox" name="clock_out_next_day" id="attendanceNextDay" class="form-check-input"><span class="form-check-label">Clock out happened on the next calendar day (for example, 23:00–07:00)</span></label></div>
+        <div class="col-md-3"><label class="form-label fw-bold">Break Duration (HH:MM)</label><input name="break_duration" id="attendanceBreak" class="form-control" placeholder="Use shift default if blank"></div>
+        <div class="col-md-3"><label class="form-label fw-bold">Data Source</label><select name="source" id="attendanceSource" class="form-select"><option value="zkteco">ZKTeco transcription</option><option value="manual">Manual entry</option></select></div>
+        <div class="col-md-6"><label class="form-label fw-bold">Note</label><input name="note" id="attendanceNote" class="form-control" maxlength="300"></div>
+      </div>
+      <p class="text-muted small mt-3 mb-0">Total Hrs = first Clock In → last Clock Out − break. Late uses shift start time and its grace minutes; overtime/short duty compare Total Hrs with the shift target.</p>
+      <div class="form-actions"><button type="button" class="btn btn-ghost btn-sm" onclick="document.getElementById('attendanceFormOverlay').classList.add('hidden')">Cancel</button><button class="btn btn-primary btn-sm"><i class="bi bi-check-lg me-1"></i> Save Time Card</button></div>
+    </form>
+  </div>
+</div>
+
+<script>
+function attendanceResetForm(){var f=document.getElementById('attendanceForm');f.reset();document.getElementById('attendanceId').value='';document.getElementById('attendanceDate').value='{{ today|date:"Y-m-d" }}';document.getElementById('attendanceFormTitle').innerText='Add ZKTeco Time Card Record';}
+function attendanceShiftChanged(){var s=document.getElementById('attendanceShift'),o=s.options[s.selectedIndex],flex=o.dataset.flexible==='true';if(s.value){document.getElementById('attendanceScheduledIn').value=flex?'':(o.dataset.start||'');document.getElementById('attendanceScheduledOut').value=flex?'':(o.dataset.end||'');document.getElementById('attendanceTimetable').value=o.text.split(' · ')[0];document.getElementById('attendanceBreak').value=o.dataset.break||'00:00';document.getElementById('attendanceNextDay').checked=!flex&&o.dataset.end<o.dataset.start;}else{document.getElementById('attendanceNextDay').checked=false;}}
+function attendanceEdit(b){attendanceResetForm();var d=b.dataset;document.getElementById('attendanceId').value=d.id;document.getElementById('attendanceEmployee').value=d.employee;document.getElementById('attendanceDate').value=d.date;document.getElementById('attendanceDepartment').value=d.department;document.getElementById('attendanceTimetable').value=d.timetable;document.getElementById('attendanceShift').value=d.shift;document.getElementById('attendanceScheduledIn').value=d.scheduledIn;document.getElementById('attendanceScheduledOut').value=d.scheduledOut;document.getElementById('attendanceBreak').value=d.break;document.getElementById('attendanceWorkDay').value=d.workDay;document.getElementById('attendanceClockIn').value=d.clockIn;document.getElementById('attendanceClockOut').value=d.clockOut;document.getElementById('attendanceNextDay').checked=d.nextDay==='true';document.getElementById('attendanceSource').value=d.source;document.getElementById('attendanceNote').value=d.note;document.getElementById('attendanceFormTitle').innerText='Edit ZKTeco Time Card Record';document.getElementById('attendanceFormOverlay').classList.remove('hidden');}
+function attendanceCorrectShift(b){attendanceEdit(b);document.getElementById('attendanceShift').focus();}
+</script>

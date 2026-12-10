@@ -1,0 +1,36 @@
+<div class="dash-page-header">
+  <div><h1 class="dash-title"><i class="bi bi-arrow-left-right text-primary"></i> Shift Change Requests</h1><p class="dash-sub">Employees request a date-specific timetable change; approval updates that day's duty roster.</p></div>
+  <div class="dash-header-actions"><a class="btn btn-outline-secondary btn-sm" hx-get="{% url 'cms:cms-roster' %}" hx-target="#tab-content" hx-swap="innerHTML">Duty Roster</a>{% if user.is_admin %}<a class="btn btn-outline-secondary btn-sm" hx-get="{% url 'cms:cms-shift-manage' %}" hx-target="#tab-content" hx-swap="innerHTML">Manage Shifts</a>{% endif %}</div>
+</div>
+
+<div class="card mb-3"><div class="card-header"><h5 class="mb-0">Request a Shift Change</h5></div><div class="card-body">
+  <form hx-post="{% url 'cms:cms-shift-change-save' %}" hx-target="#tab-content" hx-swap="innerHTML" class="row g-3 align-items-end">
+    {% csrf_token %}
+    <div class="col-md-3"><label class="form-label fw-bold">Duty Date</label><input type="date" name="date" class="form-control" min="{{ today|date:'Y-m-d' }}" required></div>
+    <div class="col-md-4"><label class="form-label fw-bold">Requested Shift</label><select name="requested_shift" class="form-select" required><option value="">Select timetable</option>{% for shift in shifts %}<option value="{{ shift.id }}">{{ shift.name }} · {{ shift.start_time|time:'H:i' }}–{{ shift.end_time|time:'H:i' }} · {{ shift.duty_hours }}h duty</option>{% endfor %}</select></div>
+    <div class="col-md-5"><label class="form-label fw-bold">Reason</label><input type="text" name="reason" class="form-control" maxlength="2000" placeholder="Why do you need this change?" required></div>
+    <div class="col-12"><button class="btn btn-primary btn-sm"><i class="bi bi-send me-1"></i> Submit Request</button></div>
+  </form>
+</div></div>
+
+<div class="card"><div class="card-header"><h5 class="mb-0">{% if user.is_admin %}Employee Shift Change Requests{% else %}My Shift Change Requests{% endif %}</h5></div><div class="card-body p-0"><div class="table-responsive">
+  <table class="table table-hover align-middle mb-0">
+    <thead><tr>{% if user.is_admin %}<th>Employee</th>{% endif %}<th>Duty Date</th><th>Current Shift</th><th>Requested Shift</th><th>Reason</th><th>Status</th><th>Review / Action</th></tr></thead>
+    <tbody>
+    {% for item in requests %}<tr>
+      {% if user.is_admin %}<td><strong>{{ item.employee.full_name }}</strong><small class="d-block text-muted">{{ item.employee.office_id }} · {{ item.employee.designation }}</small></td>{% endif %}
+      <td>{{ item.date|date:'d M Y' }}</td><td>{{ item.current_shift.name|default:'Not rostered' }}</td><td>{{ item.requested_shift.name }}<small class="d-block text-muted">{{ item.requested_shift.start_time|time:'H:i' }}–{{ item.requested_shift.end_time|time:'H:i' }}, {{ item.requested_shift.duty_hours }}h</small></td>
+      <td>{{ item.reason }}{% if item.review_note %}<small class="d-block text-muted">Review: {{ item.review_note }}</small>{% endif %}</td>
+      <td>{% if item.status == 'approved' %}<span class="status-pill status-success">Approved</span>{% elif item.status == 'pending' %}<span class="status-pill status-pending">Pending</span>{% elif item.status == 'rejected' %}<span class="status-pill status-cancel">Rejected</span>{% else %}<span class="chip">{{ item.get_status_display }}</span>{% endif %}</td>
+      <td class="text-nowrap">
+        {% if user.is_admin and item.status == 'pending' %}
+          <form class="d-inline-flex gap-1" hx-post="{% url 'cms:cms-shift-change-action' pk=item.id %}" hx-target="#tab-content" hx-swap="innerHTML">{% csrf_token %}<input type="hidden" name="action" value="approve"><input class="form-control form-control-sm" name="review_note" placeholder="Note" style="width:100px"><button class="btn btn-success btn-sm">Approve</button></form>
+          <form class="d-inline-flex gap-1" hx-post="{% url 'cms:cms-shift-change-action' pk=item.id %}" hx-target="#tab-content" hx-swap="innerHTML">{% csrf_token %}<input type="hidden" name="action" value="reject"><input class="form-control form-control-sm" name="review_note" placeholder="Rejection note" style="width:110px"><button class="btn btn-outline-danger btn-sm">Reject</button></form>
+        {% elif item.status == 'pending' and item.employee_id == user.id %}
+          <form hx-post="{% url 'cms:cms-shift-change-action' pk=item.id %}" hx-target="#tab-content" hx-swap="innerHTML">{% csrf_token %}<input type="hidden" name="action" value="cancel"><button class="btn btn-outline-secondary btn-sm">Cancel</button></form>
+        {% else %}—{% endif %}
+      </td>
+    </tr>{% empty %}<tr><td colspan="{% if user.is_admin %}7{% else %}6{% endif %}" class="text-center p-4 text-muted">No shift change requests yet.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+</div></div></div>

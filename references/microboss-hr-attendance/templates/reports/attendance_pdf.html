@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Channel One Attendance Statement</title>
+<style>
+  @page { size: A4 landscape; margin: 15mm 14mm 18mm; @bottom-right { content: "Page " counter(page) " of " counter(pages); color: #64748b; font: 9px sans-serif; } }
+  * { box-sizing: border-box; }
+  body { color: #172033; font: 10px "Noto Sans Bengali", "Noto Sans", "DejaVu Sans", sans-serif; }
+  .letterhead { display:flex; align-items:center; gap:13px; border-bottom:3px solid #174ea6; padding-bottom:10px; }
+  .logo { width:44px; height:44px; object-fit:contain; }
+  .brand { flex:1; }
+  .brand h1 { color:#123b78; font-size:20px; margin:0 0 3px; letter-spacing:.4px; }
+  .brand p { color:#526174; font-size:10px; margin:0; }
+  .document-tag { text-align:right; color:#174ea6; font-size:11px; font-weight:bold; text-transform:uppercase; }
+  h2 { text-align:center; font-size:15px; margin:15px 0 10px; text-transform:uppercase; }
+  .meta { display:grid; grid-template-columns:1fr 1fr 1fr; border:1px solid #cbd5e1; margin-bottom:10px; }
+  .meta div { padding:6px 8px; border-right:1px solid #cbd5e1; }
+  .meta div:last-child { border:0; }
+  .summary { display:flex; gap:9px; margin:8px 0 12px; }
+  .summary div { border:1px solid #d7dfeb; background:#f5f8fc; padding:6px 9px; min-width:110px; }
+  .summary strong { display:block; color:#174ea6; font-size:12px; margin-top:2px; }
+  table { border-collapse:collapse; width:100%; font-size:8px; }
+  th { background:#174ea6; color:#fff; font-weight:600; text-align:left; }
+  th, td { border:1px solid #cbd5e1; padding:5px 4px; }
+  tbody tr:nth-child(even) { background:#f5f8fc; }
+  .muted { color:#64748b; }
+  .empty { padding:18px; text-align:center; color:#64748b; }
+  .signatures { display:flex; justify-content:space-between; gap:50px; margin:32px 20px 0; page-break-inside:avoid; }
+  .signature { width:36%; text-align:center; padding-top:7px; border-top:1px solid #334155; }
+  .signature strong { display:block; font-size:10px; }
+  .signature span { color:#64748b; font-size:9px; }
+  .foot { border-top:1px solid #cbd5e1; margin-top:18px; padding-top:6px; color:#64748b; font-size:8px; }
+</style>
+</head>
+<body>
+  <header class="letterhead">
+    {% if logo_data %}<img class="logo" src="data:image/svg+xml;base64,{{ logo_data }}" alt="Channel One logo">{% endif %}
+    <div class="brand"><h1>CHANNEL ONE DIGITAL</h1><p>Human Resources · Attendance &amp; Timekeeping</p></div>
+    <div class="document-tag">Official Attendance<br>Statement</div>
+  </header>
+  <h2>Attendance Report</h2>
+  <section class="meta">
+    <div><b>Employee:</b> {{ employee_label }}{% if employee %} ({{ employee.employee_code }}){% endif %}</div>
+    <div><b>Department:</b> {{ department|default:'All departments' }}</div>
+    <div><b>Report period:</b> {{ from_date|date:'d M Y' }} – {{ to_date|date:'d M Y' }}</div>
+  </section>
+  <section class="summary">
+    <div>Attendance records<strong>{{ records|length }}</strong></div>
+    <div>Total duty time<strong>{{ worked_display }}</strong></div>
+    <div>Overtime<strong>{{ overtime_display }}</strong></div>
+    <div>Late entries<strong>{{ late_count }}</strong></div>
+    <div>Below duty target<strong>{{ short_count }}</strong></div>
+  </section>
+  <table>
+    <thead><tr><th>#</th><th>Date</th><th>Employee ID</th><th>Employee</th><th>Department</th><th>Shift</th><th>First In</th><th>Last Out</th><th>Duty Target</th><th>Worked</th><th>Overtime</th><th>Late</th><th>Short Duty</th></tr></thead>
+    <tbody>
+    {% for row in records %}
+      <tr>
+        <td>{{ forloop.counter }}</td><td>{{ row.date|date:'d M Y' }} · {{ row.weekday }}</td><td>{{ row.employee.employee_code }}</td>
+        <td>{{ row.employee.name }}</td><td>{{ row.department|default:'—' }}</td><td>{{ row.timetable|default:'—' }}</td>
+        <td>{{ row.clock_in|time:'H:i'|default:'—' }}</td>
+        <td>{{ row.clock_out|time:'H:i'|default:'—' }}{% if row.clock_out_next_day %} (+1 day){% endif %}</td>
+        <td>{{ row.effective_duty_display }}</td><td>{{ row.total_hours_display }}</td><td>{{ row.overtime_display }}</td>
+        <td>{% if row.late_minutes %}{{ row.late_minutes }} min{% else %}—{% endif %}</td><td>{{ row.short_display }}</td>
+      </tr>
+    {% empty %}<tr><td class="empty" colspan="13">No attendance records found for this period.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+  <section class="signatures">
+    <div class="signature"><strong>Human Resources</strong><span>Prepared / Verified by · Signature &amp; Date</span></div>
+    <div class="signature"><strong>Department Head</strong><span>Reviewed / Approved by · Signature &amp; Date</span></div>
+  </section>
+  <footer class="foot">Generated {{ generated_at|date:'d M Y, h:i A' }} · This attendance statement is generated from the CMS timekeeping records and is subject to HR verification.</footer>
+</body>
+</html>

@@ -1,0 +1,76 @@
+<div class="dash-page-header">
+  <div><h1 class="dash-title"><i class="bi bi-cash-stack text-success"></i> {% if user.is_admin %}Payroll & Salary Setup{% else %}My Salary & Payslips{% endif %}</h1>
+  <p class="dash-sub">Private payroll information. Employees can view only their own saved statements.</p></div>
+</div>
+
+{% if user.is_admin %}
+{% if unlinked_employee_count %}
+<div class="alert alert-warning d-flex flex-wrap align-items-center justify-content-between gap-3 mb-3">
+  <div><strong>{{ unlinked_employee_count }} imported employee(s) do not have a login yet.</strong><br><span class="small">Create employee-ID logins so payroll can be assigned. New accounts start with <code>abc123</code> and must change it immediately at first login.</span></div>
+  <form hx-post="{% url 'cms:cms-salary-create-employee-accounts' %}" hx-target="#tab-content" hx-swap="innerHTML" onsubmit="return confirm('Create employee-ID logins for all unlinked imported employees? The first login will require a password change.');">
+    {% csrf_token %}<button type="submit" class="btn btn-warning btn-sm"><i class="bi bi-person-plus me-1"></i>Create employee logins</button>
+  </form>
+</div>
+{% endif %}
+<div class="row g-3 mb-3">
+  <div class="col-xl-5"><div class="card h-100"><div class="card-header"><h5 class="mb-0">Employee Salary Profile</h5></div><div class="card-body">
+    <form id="salaryProfileForm" hx-post="{% url 'cms:cms-salary-profile-save' %}" hx-target="#tab-content" hx-swap="innerHTML">
+      {% csrf_token %}<input type="hidden" name="profile_id" id="salaryProfileId">
+      <div class="mb-3"><label class="form-label">Employee account</label><select class="form-select" name="employee_id" id="salaryEmployee" required><option value="">Select linked employee</option>{% for person in employees %}<option value="{{ person.id }}">{{ person.employee_code }} · {{ person.name }}{% if person.user %} · {{ person.user.username }}{% endif %}</option>{% endfor %}</select></div>
+      <div class="row g-2">
+        <div class="col-6"><label class="form-label">Basic salary (৳ / month)</label><input class="form-control" type="number" min="0" step="0.01" name="basic_salary" id="salaryBasic" value="0" required></div>
+        <div class="col-6"><label class="form-label">Dearness allowance</label><input class="form-control" type="number" min="0" step="0.01" name="dearness_allowance" id="salaryDA" value="0"></div>
+        <div class="col-6"><label class="form-label">Ad hoc / interim</label><input class="form-control" type="number" min="0" step="0.01" name="ad_hoc_interim" id="salaryAdhoc" value="0"></div>
+        <div class="col-6"><label class="form-label">Other monthly allowances</label><input class="form-control" type="number" min="0" step="0.01" name="other_monthly_allowances" id="salaryOther" value="0"></div>
+        <div class="col-7"><label class="form-label">Sector / wage grade</label><input class="form-control" name="wage_category" id="salaryCategory" maxlength="160" placeholder="e.g. sector and grade"></div>
+        <div class="col-5"><label class="form-label">Minimum wage reference (৳)</label><input class="form-control" type="number" min="0" step="0.01" name="minimum_wage_reference" id="salaryMinimum" value="0"></div>
+      </div>
+      <div class="form-check my-3"><input class="form-check-input" type="checkbox" name="is_active" id="salaryActive" checked><label class="form-check-label" for="salaryActive">Active salary profile</label></div>
+      <button class="btn btn-primary btn-sm">Save Salary Profile</button>
+    </form>
+  </div></div></div>
+
+  <div class="col-xl-7"><div class="card h-100"><div class="card-header"><h5 class="mb-0">Prepare Monthly Payroll</h5></div><div class="card-body">
+    <form hx-post="{% url 'cms:cms-payroll-statement-save' %}" hx-target="#tab-content" hx-swap="innerHTML">
+      {% csrf_token %}
+      <div class="row g-2">
+        <div class="col-md-6"><label class="form-label">Employee</label><select class="form-select" name="employee_id" required><option value="">Select employee</option>{% for person in employees %}<option value="{{ person.id }}">{{ person.employee_code }} · {{ person.name }}</option>{% endfor %}</select></div>
+        <div class="col-6 col-md-3"><label class="form-label">Month</label><select class="form-select" name="month"><option value="1" {% if month == 1 %}selected{% endif %}>January</option><option value="2" {% if month == 2 %}selected{% endif %}>February</option><option value="3" {% if month == 3 %}selected{% endif %}>March</option><option value="4" {% if month == 4 %}selected{% endif %}>April</option><option value="5" {% if month == 5 %}selected{% endif %}>May</option><option value="6" {% if month == 6 %}selected{% endif %}>June</option><option value="7" {% if month == 7 %}selected{% endif %}>July</option><option value="8" {% if month == 8 %}selected{% endif %}>August</option><option value="9" {% if month == 9 %}selected{% endif %}>September</option><option value="10" {% if month == 10 %}selected{% endif %}>October</option><option value="11" {% if month == 11 %}selected{% endif %}>November</option><option value="12" {% if month == 12 %}selected{% endif %}>December</option></select></div>
+        <div class="col-6 col-md-3"><label class="form-label">Year</label><input class="form-control" type="number" min="2000" max="2099" name="year" value="{{ year }}" required></div>
+        <div class="col-md-4"><label class="form-label">Bonus (৳)</label><input class="form-control" type="number" min="0" step="0.01" name="bonus" value="0"></div>
+        <div class="col-md-4"><label class="form-label">Other additions (৳)</label><input class="form-control" type="number" min="0" step="0.01" name="other_additions" value="0"></div>
+        <div class="col-md-4"><label class="form-label">Deductions (৳)</label><input class="form-control" type="number" min="0" step="0.01" name="deductions" value="0"></div>
+        <div class="col-12"><label class="form-label">Payroll note</label><input class="form-control" name="note" maxlength="500" placeholder="Optional note"></div>
+      </div>
+      <div class="form-check my-3"><input class="form-check-input" type="checkbox" name="is_final" id="payrollFinal"><label class="form-check-label" for="payrollFinal">Finalize and lock this statement</label></div>
+      <button class="btn btn-success btn-sm">Calculate &amp; Save Payroll</button>
+    </form>
+    <p class="text-muted small mt-3 mb-0">Monthly overtime pay uses 2 × (basic + dearness + ad hoc/interim) ÷ 208 × recorded overtime hours. Attendance determines overtime hours after shift correction. Other monthly allowances are included in monthly salary but not in the statutory overtime base.</p>
+  </div></div></div>
+</div>
+
+<div class="card mb-3"><div class="card-header"><h5 class="mb-0">Saved Salary Profiles</h5></div><div class="card-body p-0"><div class="table-responsive"><table class="table table-hover table-sm mb-0 align-middle">
+  <thead><tr><th>Employee</th><th>Category</th><th>Basic</th><th>DA + Ad hoc</th><th>Other allowances</th><th>Monthly fixed</th><th>Min wage ref.</th><th></th></tr></thead><tbody>
+  {% for p in profiles %}<tr><td>{{ p.employee.employee_code }} · {{ p.employee.name }}<small class="d-block text-muted">{{ p.employee.user.username|default:'No account linked' }}</small></td><td>{{ p.wage_category|default:'—' }}{% if p.minimum_wage_reference and p.monthly_fixed_salary < p.minimum_wage_reference %}<small class="d-block text-danger">Below configured minimum</small>{% endif %}</td><td>৳{{ p.basic_salary }}</td><td>৳{{ p.dearness_allowance|add:p.ad_hoc_interim }}</td><td>৳{{ p.other_monthly_allowances }}</td><td><strong>৳{{ p.monthly_fixed_salary }}</strong></td><td>৳{{ p.minimum_wage_reference }}</td><td><button type="button" class="btn btn-outline-primary btn-sm" data-person="{{ p.employee_id }}" data-basic="{{ p.basic_salary }}" data-da="{{ p.dearness_allowance }}" data-adhoc="{{ p.ad_hoc_interim }}" data-other="{{ p.other_monthly_allowances }}" data-category="{{ p.wage_category }}" data-minimum="{{ p.minimum_wage_reference }}" data-active="{{ p.is_active|yesno:'true,false' }}" onclick="salaryProfileEdit(this)">Edit</button></td></tr>
+  {% empty %}<tr><td colspan="8" class="text-center p-4 text-muted">No salary profiles have been saved.</td></tr>{% endfor %}</tbody>
+</table></div></div></div>
+{% endif %}
+
+{% if not user.is_admin %}
+<div class="card mb-3"><div class="card-body">
+  {% if employee %}<h5>{{ employee.name }} · {{ employee.employee_code }}</h5>{% else %}<h5>Employee account is not linked</h5>{% endif %}
+  {% if profile %}<p class="mb-1">Monthly fixed salary: <strong>৳{{ profile.monthly_fixed_salary }}</strong></p><p class="text-muted small mb-0">{{ profile.wage_category|default:'Salary components set by HR' }}{% if profile.minimum_wage_reference %} · Minimum wage reference: ৳{{ profile.minimum_wage_reference }}{% endif %}</p>{% elif employee %}<p class="text-muted">HR has not saved your salary profile yet.</p>{% else %}<p class="text-muted">Contact HR to link your CMS account to your ZKTeco employee ID.</p>{% endif %}
+</div></div>
+{% endif %}
+
+<div class="card"><div class="card-header"><h5 class="mb-0">{% if user.is_admin %}Saved Payroll Statements{% else %}My Saved Payslips{% endif %}</h5></div><div class="card-body p-0"><div class="table-responsive"><table class="table table-hover table-sm mb-0 align-middle" style="min-width:850px;">
+  <thead><tr>{% if user.is_admin %}<th>Employee</th>{% endif %}<th>Period</th><th>Monthly fixed</th><th>OT hours</th><th>OT pay</th><th>Bonus / additions</th><th>Deductions</th><th>Net payable</th><th>Status</th></tr></thead><tbody>
+  {% for s in statements %}<tr>{% if user.is_admin %}<td>{{ s.employee.name }} · {{ s.employee.employee_code }}</td>{% endif %}<td>{{ s.year }}-{{ s.month|stringformat:'02d' }}</td><td>৳{{ s.fixed_salary_total }}</td><td>{{ s.overtime_hours|floatformat:2 }}</td><td>৳{{ s.overtime_pay }}</td><td>৳{{ s.bonus|add:s.other_additions }}</td><td>৳{{ s.deductions }}</td><td><strong>৳{{ s.net_amount }}</strong></td><td>{% if s.is_final %}<span class="status-pill status-success">Final</span>{% else %}<span class="chip">Draft</span>{% endif %}</td></tr>
+  {% empty %}<tr><td colspan="9" class="text-center p-4 text-muted">No payroll statements saved yet.</td></tr>{% endfor %}</tbody>
+</table></div></div></div>
+
+<div class="alert alert-info mt-3 mb-0 small">The overtime rule shown follows Bangladesh Labour Rules 2015, rule 102 for monthly-rated workers. Applicable wage floors depend on the employee’s sector and grade, so HR must enter the relevant current minimum-wage gazette in the profile. This calculation is a payroll aid; special wage agreements, EPZ coverage, statutory exemptions, and other applicable rules may require different treatment.</div>
+
+<script>
+function salaryProfileEdit(b){var d=b.dataset;document.getElementById('salaryEmployee').value=d.person;document.getElementById('salaryBasic').value=d.basic;document.getElementById('salaryDA').value=d.da;document.getElementById('salaryAdhoc').value=d.adhoc;document.getElementById('salaryOther').value=d.other;document.getElementById('salaryCategory').value=d.category;document.getElementById('salaryMinimum').value=d.minimum;document.getElementById('salaryActive').checked=d.active==='true';document.getElementById('salaryEmployee').focus();}
+</script>

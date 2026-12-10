@@ -1,0 +1,198 @@
+{% include "cms/broadcast_readiness_styles.html" %}
+{% url 'cms:cms-broadcast-readiness' as readiness_url %}
+<div class="br-board">
+  <header class="br-hero">
+    <div class="br-hero-intro">
+      {% if user.is_admin %}<a class="br-back" href="{% url 'cms:cms-roster-weekly-builder' %}?week_start={{ start|date:'Y-m-d' }}"><i class="bi bi-arrow-left" aria-hidden="true"></i> Weekly Roster Builder</a>{% endif %}
+      <h1>Broadcast Readiness</h1>
+      <p>Check the saved roster for crew coverage, rest and working hours.</p>
+    </div>
+    <form class="br-weekbox" method="get" action="{{ readiness_url }}" aria-label="Choose reporting week">
+      <div class="br-week-label"><i class="bi bi-calendar-week" aria-hidden="true"></i> Roster week</div>
+      <strong>{{ start|date:'d M' }} – {{ end|date:'d M Y' }}</strong>
+      <div class="br-week-tools">
+        <a class="br-icon-button" href="{{ readiness_url }}?week={{ previous_week|date:'Y-m-d' }}" aria-label="Previous week"><i class="bi bi-chevron-left" aria-hidden="true"></i></a>
+        <a class="br-icon-button" href="{{ readiness_url }}?week={{ next_week|date:'Y-m-d' }}" aria-label="Next week"><i class="bi bi-chevron-right" aria-hidden="true"></i></a>
+        {% if start != this_week %}<a class="br-this-week" href="{{ readiness_url }}">This week</a>{% endif %}
+        <input type="date" name="week" aria-label="Date within the week" value="{{ start|date:'Y-m-d' }}" min="1900-01-01" max="9998-12-31" required>
+        <button class="br-icon-button" type="submit" aria-label="Go to selected week"><i class="bi bi-arrow-right" aria-hidden="true"></i></button>
+      </div>
+    </form>
+  </header>
+
+  <nav class="br-directory" aria-label="Broadcast Readiness sections">
+    <div class="br-directory-group">
+      <h2>Review roster</h2>
+      <div class="br-directory-links">
+        {% if can_generate_draft %}<a href="#broadcast-draft"><i class="bi bi-lightning-charge" aria-hidden="true"></i> Roster draft</a>{% endif %}
+        <a href="#broadcast-coverage"><i class="bi bi-people" aria-hidden="true"></i> Crew coverage</a>
+        <a href="#broadcast-shift-alerts"><i class="bi bi-shield-exclamation" aria-hidden="true"></i> Shift conflicts</a>
+        <a href="#broadcast-hours"><i class="bi bi-clock-history" aria-hidden="true"></i> Working hours</a>
+      </div>
+    </div>
+    {% if can_manage_setup %}<div class="br-directory-group">
+      <h2>Set up coverage</h2>
+      <div class="br-directory-links">
+        <a href="#broadcast-starter"><i class="bi bi-grid" aria-hidden="true"></i> Starter profiles</a>
+        <a href="#broadcast-skill"><i class="bi bi-diagram-3" aria-hidden="true"></i> Skills</a>
+        <a href="#broadcast-certification"><i class="bi bi-patch-check" aria-hidden="true"></i> Certifications</a>
+        <a href="#broadcast-requirement"><i class="bi bi-list-check" aria-hidden="true"></i> Shift requirements</a>
+      </div>
+    </div>{% endif %}
+  </nav>
+
+  <div class="br-metrics" aria-label="Readiness overview">
+    <a class="br-metric br-blue" href="#broadcast-coverage">
+      <span class="br-metric-head"><span class="br-pictogram"><i class="bi bi-broadcast" aria-hidden="true"></i></span> Skill coverage</span>
+      {% if has_requirements %}
+        <div class="br-metric-value">{{ coverage_percent }}<small>%</small></div>
+        <progress class="br-progress" value="{{ coverage_filled }}" max="{{ coverage_required }}" aria-label="Filled required positions"></progress>
+        <span class="br-metric-note">{{ coverage_filled }} of {{ coverage_required }} required positions filled</span>
+      {% else %}
+        <div class="br-metric-value">—</div><span class="br-metric-note">Coverage rules needed</span>
+      {% endif %}
+    </a>
+    <a class="br-metric {% if missing_positions %}br-red{% else %}br-green{% endif %}" href="#broadcast-coverage">
+      <span class="br-metric-head"><span class="br-pictogram"><i class="bi bi-person-dash" aria-hidden="true"></i></span> Unfilled positions</span>
+      <div class="br-metric-value">{% if has_requirements %}{{ missing_positions }}{% else %}—{% endif %}</div>
+      <span class="br-metric-note">{% if has_requirements %}{{ gaps|length }} shift and role gaps{% else %}Set a shift requirement to start{% endif %}</span>
+    </a>
+    <a class="br-metric {% if rest_alerts or unavailable_assignments %}br-amber{% else %}br-green{% endif %}" href="#broadcast-shift-alerts">
+      <span class="br-metric-head"><span class="br-pictogram"><i class="bi bi-shield-exclamation" aria-hidden="true"></i></span> Shift conflicts</span>
+      <div class="br-metric-value">{{ shift_conflict_count }}</div>
+      <span class="br-metric-note">{{ rest_alerts|length }} rest / overlap · {{ unavailable_assignments|length }} time off</span>
+    </a>
+    <a class="br-metric {% if hours_alert_count or incomplete_workload %}br-amber{% else %}br-green{% endif %}" href="#broadcast-hours">
+      <span class="br-metric-head"><span class="br-pictogram"><i class="bi bi-clock-history" aria-hidden="true"></i></span> Working hours</span>
+      <div class="br-metric-value">{{ hours_alert_count }}</div>
+      <span class="br-metric-note">{% if incomplete_workload %}{{ incomplete_workload }} employee weeks need shift times{% else %}Daily and weekly alerts{% endif %}</span>
+    </a>
+  </div>
+
+  {% if can_generate_draft %}<section class="br-draft" id="broadcast-draft">
+    <div class="br-draft-bar">
+      <div class="br-section-intro">
+        <span class="br-pictogram br-blue"><i class="bi bi-calendar2-check" aria-hidden="true"></i></span>
+        <div><h2>Weekly roster draft</h2><p>Preview qualified staff for upcoming shifts before updating the saved roster.</p></div>
+      </div>
+      <form method="post" action="{{ readiness_url }}#broadcast-draft">
+        {% csrf_token %}
+        <input type="hidden" name="week" value="{{ start|date:'Y-m-d' }}">
+        <button type="submit" class="br-button br-primary" name="action" value="draft"><i class="bi bi-lightning-charge" aria-hidden="true"></i> Generate roster draft</button>
+      </form>
+    </div>
+    {% if roster_draft %}
+      <div class="br-draft-result">
+        <div class="br-inline-pills"><span class="br-pill br-green">{{ roster_draft.assignments|length }} suggestions</span>
+          <span class="br-pill {% if roster_draft.gaps %}br-amber{% else %}br-green{% endif %}">{{ roster_draft.gaps|length }} remaining role gaps</span></div>
+        {% if roster_draft.assignments %}
+          <div class="br-table-wrap" tabindex="0" role="region" aria-label="Suggested assignments"><table class="br-table">
+            <thead><tr><th scope="col">Date</th><th scope="col">Shift</th><th scope="col">Role</th><th scope="col">Suggested employee</th></tr></thead>
+            <tbody>{% for row in roster_draft.assignments %}<tr>
+              <td>{{ row.date|date:'D, d M' }}</td><td>{{ row.shift.name }}</td><td>{{ row.skill.name }}</td><td class="br-emphasis">{{ row.employee }}</td>
+            </tr>{% endfor %}</tbody>
+          </table></div>
+        {% elif roster_draft.has_rules %}
+          <p class="br-empty">No additional assignments proposed for this week.</p>
+        {% else %}
+          <p class="br-empty">Set coverage for a timed shift before generating a draft.</p>
+        {% endif %}
+        {% if roster_draft.gaps %}
+          <div class="br-breakdown"><h3>Remaining role gaps</h3>
+            <ul class="br-list" tabindex="0" aria-label="Remaining role gaps">{% for row in roster_draft.gaps %}<li><strong>{{ row.date|date:'D, d M' }} · {{ row.shift.name }} · {{ row.skill.name }}</strong><span>{{ row.missing }} needed. {{ row.reason }}</span></li>{% endfor %}</ul>
+          </div>
+        {% endif %}
+      </div>
+    {% endif %}
+  </section>{% endif %}
+
+  <div class="br-review-head">
+    <h2>Weekly review</h2>
+  </div>
+  <div class="br-review">
+    <section class="br-panel br-coverage" id="broadcast-coverage">
+      <div class="br-panel-head"><div><h3>Crew coverage</h3><p>Required roles with fewer certified staff than planned.</p></div>
+        {% if has_requirements %}<span class="br-pill {% if gaps %}br-red{% else %}br-green{% endif %}">{% if gaps %}{{ gaps|length }} gaps{% else %}Covered{% endif %}</span>{% endif %}
+      </div>
+      {% if gaps %}
+        <div class="br-table-wrap br-scroll" tabindex="0" role="region" aria-label="Crew coverage gaps"><table class="br-table">
+          <thead><tr><th scope="col">Date</th><th scope="col">Shift</th><th scope="col">Required role</th><th scope="col">Filled / need</th></tr></thead>
+          <tbody>{% for gap in gaps %}<tr><td>{{ gap.date|date:'D, d M' }}</td><td>{{ gap.shift.name }}</td>
+            <td class="br-emphasis">{{ gap.skill.name }}</td><td><span class="br-pill br-red">{{ gap.covered }} / {{ gap.required }}</span></td></tr>{% endfor %}</tbody>
+        </table></div>
+      {% elif has_requirements %}
+        <p class="br-empty"><i class="bi bi-check-circle" aria-hidden="true"></i> All configured skill requirements are covered this week.</p>
+      {% else %}
+        <div class="br-empty"><i class="bi bi-diagram-3" aria-hidden="true"></i> Add a profile or a role requirement to check the saved roster.</div>
+      {% endif %}
+    </section>
+
+    <div class="br-detail-stack">
+      <section class="br-panel" id="broadcast-shift-alerts">
+        <div class="br-panel-head"><div><h3>Shift conflicts</h3><p>{{ minimum_rest }} h planning threshold for rest between shifts.</p></div></div>
+        <div class="br-issue">
+          {% if rest_alerts %}
+            <div class="br-breakdown"><h3>Rest and overlaps <span class="br-pill br-amber">{{ rest_alerts|length }}</span></h3>
+              <ul class="br-list" tabindex="0" aria-label="Rest and overlap alerts">{% for alert in rest_alerts %}<li><strong>{{ alert.after.employee.full_name }} · {% if alert.overlap %}Overlap{% else %}{{ alert.hours }} h rest{% endif %}</strong>
+                <span>{{ alert.before.date|date:'D, d M' }} {{ alert.before.shift.name }} → {{ alert.after.date|date:'D, d M' }} {{ alert.after.shift.name }}</span></li>{% endfor %}</ul>
+            </div>
+          {% else %}<p class="br-clear"><i class="bi bi-check-circle" aria-hidden="true"></i> No rest conflicts for timed shifts</p>{% endif %}
+          {% if unavailable_assignments %}
+            <div class="br-breakdown"><h3>Assigned during time off <span class="br-pill br-amber">{{ unavailable_assignments|length }}</span></h3>
+              <ul class="br-list" tabindex="0" aria-label="Assignments during approved time off">{% for row in unavailable_assignments %}<li><strong>{{ row.employee.full_name }}</strong><span>{{ row.date|date:'D, d M' }} · {{ row.shift.name }}</span></li>{% endfor %}</ul>
+            </div>
+          {% else %}<p class="br-clear"><i class="bi bi-check-circle" aria-hidden="true"></i> No conflicts with recorded time off</p>{% endif %}
+          {% if flexible %}<p class="br-inline-warning"><i class="bi bi-info-circle" aria-hidden="true"></i> {{ flexible|length }} flexible assignments need times for rest checks.</p>{% endif %}
+        </div>
+      </section>
+      <section class="br-panel" id="broadcast-hours">
+        <div class="br-panel-head"><div><h3>Working hours</h3><p>Week starts Friday, 06:00 Dhaka time.</p></div>{% if hours_alert_count %}<span class="br-pill br-amber">{{ hours_alert_count }} alert{{ hours_alert_count|pluralize }}</span>{% endif %}</div>
+        <div class="br-issue">
+          {% if hours_alert_count %}
+            <div class="br-breakdown">
+              <ul class="br-list" tabindex="0" aria-label="Planned hours alerts">
+                {% for item in daily_hours_alerts %}<li><strong>{{ item.employee }} · {{ item.hours }} h</strong><span>{{ item.date|date:'d M Y' }} · {% if item.over_maximum %}Above 10 hours{% else %}Above 8 ordinary hours{% endif %}</span></li>{% endfor %}
+                {% for item in weekly_hours_alerts %}<li><strong>{{ item.employee }} · {{ item.hours }} h{% if item.incomplete %} (partial){% endif %}</strong><span>Week from {{ item.date|date:'d M Y' }} · {% if item.over_maximum %}Above 60 hours{% else %}Above 48 ordinary hours{% endif %}</span></li>{% endfor %}
+              </ul>
+            </div>
+          {% else %}<p class="br-clear"><i class="bi bi-check-circle" aria-hidden="true"></i> No alerts from available shift times</p>{% endif %}
+          {% if incomplete_workload %}<p class="br-inline-warning"><i class="bi bi-info-circle" aria-hidden="true"></i> {{ incomplete_workload }} employee weeks have flexible shifts without fixed times.</p>{% endif %}
+          <a class="br-source" href="https://bdlaws.minlaw.gov.bd/act-952/section-29429.html">Bangladesh Labour Act · Section 102 <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i></a>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  {% if can_manage_setup %}<section class="br-panel br-setup" id="broadcast-setup">
+    <div class="br-setup-head"><h2>Coverage setup</h2><p>Apply a profile or set up coverage role by role.</p></div>
+    <div class="br-setup-body">
+      <div class="br-setup-grid">
+        <form id="broadcast-starter" method="post" action="{{ readiness_url }}#broadcast-starter">
+          {% csrf_token %}
+          <input type="hidden" name="week" value="{{ start|date:'Y-m-d' }}">
+          <input type="hidden" name="action" value="starter">
+          <h3>Apply starter profile</h3>
+          {{ starter_form.as_p }}
+          <button type="submit" class="br-button br-secondary">Apply profile to shift</button>
+        </form>
+        {% for action, form in config_forms.items %}
+          <form id="broadcast-{{ action }}" method="post" action="{{ readiness_url }}#broadcast-{{ action }}">
+            {% csrf_token %}
+            <input type="hidden" name="week" value="{{ start|date:'Y-m-d' }}">
+            <input type="hidden" name="action" value="{{ action }}">
+            <h3>{% if action == 'skill' %}Add a skill{% elif action == 'certification' %}Record employee certification{% else %}Set shift coverage{% endif %}</h3>
+            {{ form.as_p }}
+            <button type="submit" class="br-button br-secondary">{% if action == 'skill' %}Save skill{% elif action == 'certification' %}Save certification{% else %}Save requirement{% endif %}</button>
+          </form>
+        {% endfor %}
+      </div>
+      {% if rules %}
+        <div class="br-panel-head"><div><h3>Current requirements</h3><p>Each minimum applies every day that the shift is checked.</p></div></div>
+        <div class="br-table-wrap" tabindex="0" role="region" aria-label="Current coverage requirements"><table class="br-table">
+          <thead><tr><th scope="col">Shift</th><th scope="col">Role</th><th scope="col">Minimum staff</th></tr></thead>
+          <tbody>{% for rule in rules %}<tr><td>{{ rule.shift.name }}</td><td>{{ rule.skill.name }}</td><td>{{ rule.minimum }}</td></tr>{% endfor %}</tbody>
+        </table></div>
+      {% endif %}
+    </div>
+  </section>{% endif %}
+</div>

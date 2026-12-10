@@ -1,0 +1,166 @@
+{% load static %}
+<div class="dash-page-header">
+  <div>
+    <h1 class="dash-title"><i class="bi bi-tags-fill" style="color:#8b5cf6;"></i> Leave Types</h1>
+    <p class="dash-sub">Manage leave categories, yearly entitlements, and settings</p>
+  </div>
+  <div class="dash-header-actions">
+    <a class="btn btn-ghost btn-sm" hx-get="{% url 'cms:cms-leave-balances' %}" hx-target="#tab-content" hx-swap="innerHTML">
+      <i class="bi bi-arrow-left me-1"></i> Balances
+    </a>
+  </div>
+</div>
+
+<div class="row g-4">
+  <div class="col-md-5">
+    <div class="card" style="border:1px solid var(--border-color,#e5e7eb);border-radius:12px;">
+      <div class="card-header bg-light px-3 py-2 border-bottom">
+        <h5 class="mb-0 fs-6 fw-bold"><i class="bi bi-plus-circle me-1 text-primary"></i> Add Leave Type</h5>
+      </div>
+      <div class="card-body p-3">
+        <form hx-post="{% url 'cms:cms-leave-type-save' %}" hx-target="#tab-content" hx-swap="innerHTML">
+          {% csrf_token %}
+          <div class="mb-3">
+            <label class="fw-bold small">Leave Type Name</label>
+            <input type="text" name="name" class="form-control" required placeholder="e.g. Annual Leave">
+          </div>
+          <div class="mb-3">
+            <label class="fw-bold small">Code</label>
+            <input type="text" name="code" class="form-control" required placeholder="e.g. ANNUAL" maxlength="20" style="text-transform:uppercase;">
+          </div>
+          <div class="mb-3">
+            <label class="fw-bold small">Days Per Year</label>
+            <input type="number" name="days_per_year" class="form-control" required min="0" placeholder="e.g. 20">
+          </div>
+          <div class="mb-3"><label class="fw-bold small">Worked Days Per Earned Day</label><input type="number" name="accrual_work_days" class="form-control" min="0" value="0"><small class="text-muted">0 = fixed entitlement; 18 = earned leave at 1 day per 18 days worked.</small></div>
+          <div class="mb-3"><label class="fw-bold small">Carry Forward Limit</label><input type="number" name="carry_forward_cap" class="form-control" min="0" value="60"></div>
+          <div class="mb-3">
+            <label class="fw-bold small">Sort Order</label>
+            <input type="number" name="sort_order" class="form-control" value="0" min="0">
+          </div>
+          <div class="mb-2 form-check">
+            <input type="checkbox" name="carry_forward" class="form-check-input" id="newCarry">
+            <label class="form-check-label small" for="newCarry">Allow carry forward</label>
+          </div>
+          <div class="mb-2 form-check">
+            <input type="checkbox" name="requires_approval" class="form-check-input" id="newApproval" checked>
+            <label class="form-check-label small" for="newApproval">Requires approval</label>
+          </div>
+          <div class="mb-2 form-check"><input type="checkbox" name="requires_medical_certificate" class="form-check-input" id="newMedical"><label class="form-check-label small" for="newMedical">Medical certificate required</label></div>
+          <div class="mb-3 form-check">
+            <input type="checkbox" name="is_active" class="form-check-input" id="newActive" checked>
+            <label class="form-check-label small" for="newActive">Active</label>
+          </div>
+          <button type="submit" class="btn btn-primary btn-sm w-100"><i class="bi bi-check-circle me-1"></i> Create Leave Type</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-md-7">
+    <div class="card" style="border:1px solid var(--border-color,#e5e7eb);border-radius:12px;">
+      <div class="card-header bg-light px-3 py-2 border-bottom d-flex justify-content-between align-items-center">
+        <h5 class="mb-0 fs-6 fw-bold"><i class="bi bi-list-ul me-1 text-primary"></i> All Leave Types</h5>
+        <span class="chip">{{ leave_types|length }}</span>
+      </div>
+      <div class="card-body p-0">
+        <table class="table table-hover align-middle mb-0" style="font-size:14px;">
+          <thead class="table-light">
+            <tr>
+              <th class="ps-3">Code</th>
+              <th>Name</th>
+              <th>Days/Year</th>
+              <th>Accrual / Cap</th>
+              <th>Carry</th>
+              <th>Approval</th>
+              <th>Status</th>
+              <th class="pe-3">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for lt in leave_types %}
+              <tr>
+                <td class="ps-3"><span class="chip" style="background:var(--navy-900);color:#fff;border:none;">{{ lt.code }}</span></td>
+                <td><strong>{{ lt.name }}</strong></td>
+                <td>{{ lt.days_per_year }}</td>
+                <td>{{ lt.accrual_work_days|default:'Fixed' }} / {{ lt.carry_forward_cap }}</td>
+                <td>{% if lt.carry_forward %}<i class="bi bi-check-circle-fill text-success"></i>{% else %}<i class="bi bi-x-circle-fill text-muted"></i>{% endif %}</td>
+                <td>{% if lt.requires_approval %}<i class="bi bi-check-circle-fill text-success"></i>{% else %}<i class="bi bi-x-circle-fill text-muted"></i>{% endif %}</td>
+                <td>{% if lt.is_active %}<span class="status-pill status-success">Active</span>{% else %}<span class="chip">Inactive</span>{% endif %}</td>
+                <td class="pe-3">
+                  <div class="d-flex gap-1">
+                    <button class="btn btn-sm btn-outline-primary" title="Edit"
+                      onclick="var m=document.getElementById('editLtOverlay');document.getElementById('editLtId').value='{{ lt.id }}';document.getElementById('editLtName').value='{{ lt.name }}';document.getElementById('editLtCode').value='{{ lt.code }}';document.getElementById('editLtDays').value='{{ lt.days_per_year }}';document.getElementById('editLtAccrual').value='{{ lt.accrual_work_days }}';document.getElementById('editLtCap').value='{{ lt.carry_forward_cap }}';document.getElementById('editLtSort').value='{{ lt.sort_order }}';document.getElementById('editLtCarry').checked={{ lt.carry_forward|yesno:'true,false' }};document.getElementById('editLtApproval').checked={{ lt.requires_approval|yesno:'true,false' }};document.getElementById('editLtMedical').checked={{ lt.requires_medical_certificate|yesno:'true,false' }};document.getElementById('editLtActive').checked={{ lt.is_active|yesno:'true,false' }};m.classList.remove('hidden');">
+                      <i class="bi bi-pencil"></i>
+                    </button>
+                    {% if not lt.leave_requests.exists %}
+                      <form hx-post="{% url 'cms:cms-leave-type-delete' pk=lt.id %}" hx-target="#tab-content" hx-swap="innerHTML" class="d-inline" onsubmit="return confirm('Delete {{ lt.name }}?')">
+                        {% csrf_token %}
+                        <button class="btn btn-sm btn-outline-danger" title="Delete"><i class="bi bi-trash"></i></button>
+                      </form>
+                    {% endif %}
+                  </div>
+                </td>
+              </tr>
+            {% empty %}
+              <tr>
+                <td colspan="8" class="text-center text-muted py-4">
+                  <i class="bi bi-tags d-block fs-3 mb-2 text-secondary"></i>
+                  No leave types defined yet.
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay hidden" id="editLtOverlay" onclick="if(event.target===this)this.classList.add('hidden')">
+  <div class="modal-box" style="max-width:450px;">
+    <div class="modal-header">
+      <h3>Edit Leave Type</h3>
+      <button type="button" class="modal-close" onclick="document.getElementById('editLtOverlay').classList.add('hidden')">&times;</button>
+    </div>
+    <form hx-post="{% url 'cms:cms-leave-type-save' %}" hx-target="#tab-content" hx-swap="innerHTML">
+      {% csrf_token %}
+      <input type="hidden" name="lt_id" id="editLtId">
+      <div class="mb-3">
+        <label class="fw-bold small">Leave Type Name</label>
+        <input type="text" name="name" id="editLtName" class="form-control" required>
+      </div>
+      <div class="mb-3">
+        <label class="fw-bold small">Code</label>
+        <input type="text" name="code" id="editLtCode" class="form-control" required maxlength="20" style="text-transform:uppercase;">
+      </div>
+      <div class="mb-3">
+        <label class="fw-bold small">Days Per Year</label>
+        <input type="number" name="days_per_year" id="editLtDays" class="form-control" required min="0">
+      </div>
+      <div class="mb-3"><label class="fw-bold small">Worked Days Per Earned Day</label><input type="number" name="accrual_work_days" id="editLtAccrual" class="form-control" min="0"><small class="text-muted">0 = fixed; 18 = earned leave at 1 per 18 worked days.</small></div>
+      <div class="mb-3"><label class="fw-bold small">Carry Forward Limit</label><input type="number" name="carry_forward_cap" id="editLtCap" class="form-control" min="0"></div>
+      <div class="mb-3">
+        <label class="fw-bold small">Sort Order</label>
+        <input type="number" name="sort_order" id="editLtSort" class="form-control" min="0">
+      </div>
+      <div class="mb-2 form-check">
+        <input type="checkbox" name="carry_forward" class="form-check-input" id="editLtCarry">
+        <label class="form-check-label small" for="editLtCarry">Allow carry forward</label>
+      </div>
+      <div class="mb-2 form-check">
+        <input type="checkbox" name="requires_approval" class="form-check-input" id="editLtApproval">
+        <label class="form-check-label small" for="editLtApproval">Requires approval</label>
+      </div>
+      <div class="mb-2 form-check"><input type="checkbox" name="requires_medical_certificate" class="form-check-input" id="editLtMedical"><label class="form-check-label small" for="editLtMedical">Medical certificate required</label></div>
+      <div class="mb-3 form-check">
+        <input type="checkbox" name="is_active" class="form-check-input" id="editLtActive">
+        <label class="form-check-label small" for="editLtActive">Active</label>
+      </div>
+      <div class="form-actions d-flex justify-content-end gap-2">
+        <button type="button" class="btn btn-ghost btn-sm" onclick="document.getElementById('editLtOverlay').classList.add('hidden')">Cancel</button>
+        <button type="submit" class="btn btn-primary btn-sm"><i class="bi bi-check-circle me-1"></i> Update</button>
+      </div>
+    </form>
+  </div>
+</div>

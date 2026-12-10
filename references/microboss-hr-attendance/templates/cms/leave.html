@@ -1,0 +1,218 @@
+{% load static %}
+<div class="dash-page-header">
+  <div>
+    <h1 class="dash-title"><i class="bi bi-umbrella-fill" style="color:#3b82f6;"></i> Leave Management</h1>
+    <p class="dash-sub">Employee leave applications, approvals, and balance tracking</p>
+  </div>
+  <div class="dash-header-actions">
+    {% if can_manage_leave %}
+      <a class="btn btn-outline-primary btn-sm" hx-get="/cms/leave-admin/" hx-target="#tab-content" hx-swap="innerHTML">
+        <i class="bi bi-shield-check me-1"></i> Pending Reviews (Admin)
+      </a>
+    {% endif %}
+    <button class="btn btn-primary btn-sm ms-2" onclick="document.getElementById('leaveFormOverlay').classList.remove('hidden')">
+      <i class="bi bi-plus-lg me-1"></i> Apply for Leave
+    </button>
+  </div>
+</div>
+
+<!-- Status Filter -->
+<div class="toolbar-grid mb-3">
+  <form hx-get="/cms/leave/" hx-target="#tab-content" hx-swap="innerHTML" class="dash-filter-form">
+    <div class="filter-group">
+      <label>Status Filter</label>
+      <select name="status" class="form-select" onchange="this.form.dispatchEvent(new Event('submit', {bubbles:true}))">
+        <option value="" {% if not status_filter %}selected{% endif %}>All Applications</option>
+        <option value="pending" {% if status_filter == 'pending' %}selected{% endif %}>Pending</option>
+        <option value="recommended" {% if status_filter == 'recommended' %}selected{% endif %}>Recommended</option>
+        <option value="approved" {% if status_filter == 'approved' %}selected{% endif %}>Approved</option>
+        <option value="rejected" {% if status_filter == 'rejected' %}selected{% endif %}>Rejected</option>
+      </select>
+    </div>
+  </form>
+</div>
+
+<!-- Leave Balance Overview -->
+<div class="card" style="margin-bottom:18px;">
+  <div class="card-header">
+    <h5><i class="bi bi-pie-chart-fill text-primary me-1"></i> Your Leave Balance Overview</h5>
+  </div>
+  <div class="card-body">
+    {% if balances %}
+      <div style="display:flex;flex-wrap:wrap;gap:14px;">
+        {% for b in balances %}
+          <div class="leave-balance-card" style="flex:1;min-width:180px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+              <span class="lb-title">{{ b.leave_type.name }}</span>
+              <span class="chip" style="font-size:10px;padding:1px 8px;">{{ b.year }}</span>
+            </div>
+            <div style="display:flex;justify-content:space-between;align-items:flex-end;">
+              <div>
+                <small class="text-muted" style="display:block;">Entitlement: {{ b.total_days }} days (carry {{ b.carried_days }})</small>
+                <small class="text-muted" style="display:block;">Used: {{ b.used_days }} · Submitted: {{ b.submitted_days }} · Encash: {{ b.encashed_days }}</small>
+              </div>
+              <div style="text-align:right;">
+                <span class="lb-remaining {% if b.available_days <= 0 %}text-danger{% else %}text-success{% endif %}">
+                  {{ b.available_days }}
+                </span>
+                <span style="display:block;color:var(--text-soft);font-size:11px;">Available</span>
+              </div>
+            </div>
+          </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      <p style="text-align:center;color:var(--text-soft);margin:8px 0 0;">No leave balance records configured.</p>
+    {% endif %}
+  </div>
+</div>
+
+<details class="card mb-3">
+  <summary class="card-header" style="cursor:pointer;list-style:none;"><h5 class="d-inline"><i class="bi bi-calendar3 text-primary me-1"></i> Bangladesh Public Holiday Calendar · Google</h5><span class="text-muted small ms-2">Click to view</span></summary>
+  <div class="card-body p-0"><iframe title="Google Bangladesh public holiday calendar" src="https://calendar.google.com/calendar/embed?src=en.bd%23holiday%40group.v.calendar.google.com&ctz=Asia%2FDhaka&hl=bn&showTitle=0&showNav=1&showDate=1&showPrint=0&mode=MONTH" style="border:0;width:100%;height:560px;" loading="lazy" referrerpolicy="strict-origin-when-cross-origin"></iframe><div class="p-3 small text-muted">Google public holidays for Bangladesh · <a href="https://calendar.google.com/calendar/u/0/r/settings/browsecalendars" target="_blank" rel="noopener">Open Google Calendar</a></div></div>
+</details>
+
+<div class="card" style="margin-bottom:18px;">
+  <div class="card-header"><h5><i class="bi bi-calendar2-check text-success me-1"></i> Alternative Holiday (Compensatory Day Off)</h5></div>
+  <div class="card-body">
+    <div class="d-flex flex-wrap gap-3 mb-3">
+      <span class="chip">Earned: {{ comp_earned }}</span><span class="chip">Taken: {{ comp_used }}</span><span class="chip">Available: {{ comp_available }}</span>
+    </div>
+    <p class="text-muted small">If you worked on a rostered day off, choose that attendance date and the day you want to take instead. HR verifies the punches and approves the request.</p>
+    <form hx-post="{% url 'cms:cms-compoff-save' %}" hx-target="#tab-content" hx-swap="innerHTML" class="row g-2 align-items-end">
+      {% csrf_token %}
+      <div class="col-md-4"><label class="form-label fw-bold">Worked on a day off</label><select name="worked_on_date" class="form-select" required><option value="">Select verified attendance</option>{% for row in eligible_offdays %}<option value="{{ row.date|date:'Y-m-d' }}">{{ row.date|date:'d M Y' }} · {{ row.total_hours_display }} hours</option>{% endfor %}</select>{% if not eligible_offdays %}<small class="text-muted">No unclaimed qualifying off-day attendance is available.</small>{% endif %}</div>
+      <div class="col-md-3"><label class="form-label fw-bold">Alternative holiday date</label><input type="date" name="requested_date" class="form-control" min="{{ today|date:'Y-m-d' }}" required></div>
+      <div class="col-md-3"><label class="form-label fw-bold">Reason (optional)</label><input name="reason" class="form-control" maxlength="500"></div>
+      <div class="col-md-2"><button class="btn btn-primary w-100" {% if not eligible_offdays %}disabled{% endif %}><i class="bi bi-send me-1"></i> Request</button></div>
+    </form>
+    <div class="table-responsive mt-3"><table class="table table-sm table-hover mb-0"><thead><tr><th>Worked day</th><th>Requested day</th><th>Status</th><th>HR note</th></tr></thead><tbody>
+      {% for item in comp_requests %}<tr><td>{{ item.worked_on_date|date:'d M Y' }}</td><td>{{ item.requested_date|date:'d M Y' }}</td><td>{{ item.get_status_display }}</td><td>{{ item.review_note|default:'—' }}</td></tr>{% empty %}<tr><td colspan="4" class="text-muted text-center">No alternative-holiday requests yet.</td></tr>{% endfor %}
+    </tbody></table></div>
+  </div>
+</div>
+
+<!-- Leave Application History -->
+<div class="card">
+  <div class="card-header">
+    <h5><i class="bi bi-clock-history me-1 text-primary"></i> Your Leave Application History</h5>
+  </div>
+  <div class="card-body p-0">
+    <div class="table-responsive">
+      <table class="table table-hover" style="margin-bottom:0;">
+        <thead>
+          <tr>
+            <th class="ps-3">Leave Type</th>
+            <th>Duration &amp; Days</th>
+            <th>Reason</th>
+            <th>Application Time</th>
+            <th>Status</th>
+            <th>Workflow</th>
+            <th>Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for l in leaves %}
+            <tr>
+              <td class="ps-3">
+                <strong>{{ l.leave_type.name }}</strong>
+              </td>
+              <td>
+                <div style="font-size:13px;">{{ l.start_date|date:'d M, Y' }} — {{ l.end_date|date:'d M, Y' }}</div>
+                  <span class="chip">{{ l.total_days }} days{% if l.duration_type != 'full' %} · {{ l.get_duration_type_display }}{% endif %}</span>
+              </td>
+              <td style="max-width:250px;">
+                <span class="text-truncate" style="display:inline-block;max-width:230px;" title="{{ l.reason }}">{{ l.reason }}</span>
+              </td>
+              <td>
+                <small class="text-muted">{{ l.created_at|date:'d M, Y H:i' }}</small>
+              </td>
+              <td>
+                {% if l.status == 'approved' %}
+                  <span class="status-pill status-success"><i class="bi bi-check-circle"></i> Approved</span>
+                {% elif l.status == 'pending' %}
+                  <span class="status-pill status-pending"><i class="bi bi-hourglass-split"></i> Pending</span>
+                {% elif l.status == 'recommended' %}
+                  <span class="status-pill status-pending"><i class="bi bi-check2-circle"></i> Recommended · awaiting final approval</span>
+                {% elif l.status == 'rejected' %}
+                  <span class="status-pill status-cancel"><i class="bi bi-x-circle"></i> Rejected</span>
+                  {% if l.rejection_reason %}
+                    <small style="display:block;color:#ef4444;font-size:10px;">{{ l.rejection_reason }}</small>
+                  {% endif %}
+                {% else %}
+                  <span class="status-pill" style="background:var(--surface-2);color:var(--text-soft);">{{ l.get_status_display }}</span>
+                {% endif %}
+              </td>
+              <td>
+                <small class="d-block">Recommend: {{ l.recommended_by.full_name|default:l.recommender.full_name|default:'—' }}</small>
+                <small class="d-block">Approve: {{ l.approved_by.full_name|default:'—' }}</small>
+              </td>
+              <td>{% if l.status == 'pending' or l.status == 'recommended' %}<form hx-post="{% url 'cms:cms-leave-cancel' pk=l.id %}" hx-target="#tab-content" hx-swap="innerHTML" onsubmit="return confirm('Cancel this leave application?')">{% csrf_token %}<button class="btn btn-outline-danger btn-sm">Cancel</button></form>{% else %}—{% endif %}</td>
+            </tr>
+          {% empty %}
+            <tr>
+              <td colspan="7" style="text-align:center;padding:32px 14px;color:var(--text-soft);">
+                <i class="bi bi-inbox" style="display:block;font-size:26px;margin-bottom:8px;color:var(--text-faint);"></i>
+                No leave applications found.
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- Leave Application Modal -->
+<div class="modal-overlay hidden" id="leaveFormOverlay" onclick="if(event.target===this)this.classList.add('hidden')">
+  <div class="modal-box" style="max-width:550px;">
+    <div class="modal-header">
+      <h3>New Leave Application</h3>
+      <button type="button" class="modal-close" onclick="document.getElementById('leaveFormOverlay').classList.add('hidden')">&times;</button>
+    </div>
+    <form hx-post="/cms/leave/save/" hx-target="#tab-content" hx-swap="innerHTML" hx-encoding="multipart/form-data" enctype="multipart/form-data">
+      {% csrf_token %}
+      <div class="form-group">
+        <label class="form-label fw-bold">Leave Type</label>
+        <select name="leave_type" class="form-select" required>
+          <option value="">— Select Leave Type —</option>
+          {% for lt in leave_types %}
+            <option value="{{ lt.id }}">{{ lt.name }} ({{ lt.days_per_year }} days/year)</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label fw-bold">Recommend / Review By</label>
+        <select name="recommender" class="form-select" required><option value="">— Select Reviewer —</option>{% for person in recommenders %}<option value="{{ person.id }}">{{ person.full_name|default:person.username }}{% if person.designation %} · {{ person.designation }}{% endif %}</option>{% endfor %}</select>
+      </div>
+      <div class="form-group">
+        <label class="form-label fw-bold">Duration</label>
+        <select name="duration_type" class="form-select" onchange="document.getElementById('leaveHoursRow').classList.toggle('d-none',this.value!=='hourly')"><option value="full">Full day(s)</option><option value="half">Half day (one date)</option><option value="hourly">Hourly (one date)</option></select>
+      </div>
+      <div class="form-group"><label class="form-label fw-bold">Payment</label><select name="payment_status" class="form-select"><option value="with_pay">With pay</option><option value="without_pay">Without pay</option></select></div>
+      <div style="display:flex;gap:12px;margin-bottom:14px;">
+        <div style="flex:1;">
+          <label class="form-label fw-bold">Start Date</label>
+          <input type="date" name="start_date" class="form-control" required>
+        </div>
+        <div style="flex:1;">
+          <label class="form-label fw-bold">End Date</label>
+          <input type="date" name="end_date" class="form-control" required>
+        </div>
+      </div>
+      <div class="form-group d-none" id="leaveHoursRow"><label class="form-label fw-bold">Hours (0.5–8)</label><input type="number" name="hours" class="form-control" min="0.5" max="8" step="0.5"></div>
+      <div class="form-group">
+        <label class="form-label fw-bold">Reason</label>
+        <textarea name="reason" class="form-control" rows="3" placeholder="Provide specific reason for leave..." required></textarea>
+      </div>
+      <div class="form-group"><label class="form-label fw-bold">Address During Leave</label><input name="leave_address" class="form-control" maxlength="300"></div>
+      <div class="form-group"><label class="form-label fw-bold">Contact Number</label><input name="contact_no" class="form-control" maxlength="40"></div>
+      <div class="form-group"><label class="form-label fw-bold">Additional Comments</label><textarea name="comments" class="form-control" rows="2"></textarea></div>
+      <div class="form-group"><label class="form-label fw-bold">Medical Certificate (if required)</label><input type="file" name="medical_certificate" class="form-control" accept=".pdf,.jpg,.jpeg,.png"><small class="text-muted">PDF/JPG/PNG, up to 8 MB</small></div>
+      <div class="form-actions">
+        <button type="button" class="btn btn-ghost btn-sm" onclick="document.getElementById('leaveFormOverlay').classList.add('hidden')">Cancel</button>
+        <button type="submit" class="btn btn-primary btn-sm"><i class="bi bi-send me-1"></i> Submit Application</button>
+      </div>
+    </form>
+  </div>
+</div>

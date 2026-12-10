@@ -1,0 +1,184 @@
+{% load static %}
+<div class="dash-page-header">
+  <div>
+    <h1 class="dash-title"><i class="bi bi-clock-history" style="color:#3b82f6;"></i> Shift Management</h1>
+    <p class="dash-sub">Create, edit, activate or deactivate duty shifts</p>
+  </div>
+  <div class="dash-header-actions">
+    <a class="btn btn-ghost btn-sm" hx-get="{% url 'cms:cms-roster' %}" hx-target="#tab-content" hx-swap="innerHTML">
+      <i class="bi bi-arrow-left me-1"></i> Back to Roster
+    </a>
+  </div>
+</div>
+
+<div class="row" style="gap:20px;flex-wrap:wrap;margin:0;">
+  <!-- Add New Shift Form -->
+  <div style="flex:1;min-width:320px;max-width:420px;">
+    <div class="card" style="margin-bottom:0;">
+      <div class="card-header">
+        <h5><i class="bi bi-plus-circle text-primary"></i> Add New Shift</h5>
+      </div>
+      <div class="card-body">
+        <form hx-post="{% url 'cms:cms-shift-save' %}" hx-target="#tab-content" hx-swap="innerHTML">
+          {% csrf_token %}
+          <div class="form-group">
+            <label class="fw-bold small">Shift Name</label>
+            <input type="text" name="name" class="form-control" required placeholder="e.g. Morning Shift">
+          </div>
+          <div class="form-group">
+            <label class="fw-bold small">Code</label>
+            <input type="text" name="code" class="form-control" required placeholder="e.g. MOR" maxlength="10" style="text-transform:uppercase;">
+            <small class="text-muted">Short unique code (will be uppercased)</small>
+          </div>
+          <div style="display:flex;gap:12px;margin-bottom:14px;">
+            <div style="flex:1;">
+              <label class="fw-bold small" style="display:block;margin-bottom:4px;">Start Time</label>
+              <input type="time" name="start_time" id="newShiftStart" class="form-control" required>
+            </div>
+            <div style="flex:1;">
+              <label class="fw-bold small" style="display:block;margin-bottom:4px;">End Time</label>
+              <input type="time" name="end_time" id="newShiftEnd" class="form-control" required>
+            </div>
+          </div>
+          <div class="form-check mb-3">
+            <input type="checkbox" name="is_flexible_24h" class="form-check-input" id="newFlexible24" onchange="shiftFlexToggle('new')">
+            <label class="form-check-label" for="newFlexible24">Flexible 24-hour shift — any first clock-in time; no late mark</label>
+          </div>
+          <div style="display:flex;gap:12px;margin-bottom:14px;">
+            <div style="flex:1;"><label class="fw-bold small">Target Duty Hours</label><input type="number" name="duty_hours" class="form-control" min="0.5" max="10" step="0.5" value="8" required></div>
+            <div style="flex:1;"><label class="fw-bold small">Break Minutes</label><input type="number" name="break_duration_minutes" class="form-control" min="0" max="720" value="0"></div>
+          </div>
+          <div class="form-group"><label class="fw-bold small">Late Grace Minutes</label><input type="number" name="late_grace_minutes" class="form-control" min="0" max="240" value="0"><small class="text-muted">Clock-in after this allowance is counted as late.</small></div>
+          <div class="form-check mb-3">
+            <input type="checkbox" name="is_active" class="form-check-input" id="newShiftActive" checked>
+            <label class="form-check-label" for="newShiftActive">Active</label>
+          </div>
+          <button type="submit" class="btn btn-primary btn-sm w-100"><i class="bi bi-check-circle me-1"></i> Create Shift</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- All Shifts Table -->
+  <div style="flex:2;min-width:320px;">
+    <div class="card" style="margin-bottom:0;">
+      <div class="card-header">
+        <h5><i class="bi bi-list-ul text-primary"></i> All Shifts</h5>
+        <span class="chip">{{ shifts|length }}</span>
+      </div>
+      <div class="card-body p-0">
+        <div class="table-responsive">
+          <table class="table table-hover" style="margin-bottom:0;">
+            <thead>
+              <tr>
+                <th class="ps-3">Code</th>
+                <th>Name</th>
+                <th>Time</th>
+                <th>Duty / Break</th>
+                <th>Status</th>
+                <th class="pe-3">Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for shift in shifts %}
+                <tr>
+                  <td class="ps-3">
+                    <span class="chip" style="background:var(--navy-900);color:#fff;border:none;">{{ shift.code }}</span>
+                  </td>
+                  <td><strong>{{ shift.name }}</strong></td>
+                  <td class="text-nowrap" style="color:var(--text-soft);font-size:13px;">
+                    <i class="bi bi-clock me-1"></i>{% if shift.is_flexible_24h %}Any start within 24 hours{% else %}{{ shift.start_time|time:'H:i' }} – {{ shift.end_time|time:'H:i' }}{% if shift.end_time < shift.start_time %} next day{% endif %}{% endif %}
+                  </td>
+                  <td>{{ shift.duty_hours }}h / break {{ shift.break_duration_minutes }}m / grace {{ shift.late_grace_minutes }}m</td>
+                  <td>
+                    {% if shift.is_active %}
+                      <span class="status-pill status-success">Active</span>
+                    {% else %}
+                      <span class="chip">Inactive</span>
+                    {% endif %}
+                  </td>
+                  <td class="pe-3">
+                    <div class="d-flex gap-1">
+                      <button class="btn btn-outline-primary btn-sm" title="Edit"
+                        onclick="document.getElementById('editShiftId').value='{{ shift.id }}';document.getElementById('editName').value='{{ shift.name }}';document.getElementById('editCode').value='{{ shift.code }}';document.getElementById('editStart').value='{{ shift.start_time|time:'H:i' }}';document.getElementById('editEnd').value='{{ shift.end_time|time:'H:i' }}';document.getElementById('editDutyHours').value='{{ shift.duty_hours }}';document.getElementById('editBreakMinutes').value='{{ shift.break_duration_minutes }}';document.getElementById('editGraceMinutes').value='{{ shift.late_grace_minutes }}';document.getElementById('editFlexible24').checked={{ shift.is_flexible_24h|yesno:'true,false' }};shiftFlexToggle('edit');document.getElementById('editActive').checked={{ shift.is_active|yesno:'true,false' }};document.getElementById('editShiftOverlay').classList.remove('hidden');">
+                        <i class="bi bi-pencil"></i>
+                      </button>
+                      <form hx-post="{% url 'cms:cms-shift-toggle' pk=shift.id %}" hx-target="#tab-content" hx-swap="innerHTML" class="d-inline" onsubmit="return confirm('{{ shift.is_active|yesno:'Deactivate,Activate' }} {{ shift.name }}?')">
+                        {% csrf_token %}
+                        <button class="btn btn-outline-secondary btn-sm" title="{{ shift.is_active|yesno:'Deactivate,Activate' }}">
+                          <i class="bi bi-{{ shift.is_active|yesno:'pause-fill,play-fill' }}"></i>
+                        </button>
+                      </form>
+                      {% if not shift.rosters.exists and not shift.attendance_records.exists and not shift.change_requests_to.exists %}
+                        <form hx-post="{% url 'cms:cms-shift-delete' pk=shift.id %}" hx-target="#tab-content" hx-swap="innerHTML" class="d-inline" onsubmit="return confirm('Delete {{ shift.name }}?')">
+                          {% csrf_token %}
+                          <button class="btn btn-outline-danger btn-sm" title="Delete"><i class="bi bi-trash"></i></button>
+                        </form>
+                      {% endif %}
+                    </div>
+                  </td>
+                </tr>
+              {% empty %}
+                <tr>
+                  <td colspan="6" class="text-center py-4" style="color:var(--text-soft);">
+                    <i class="bi bi-clock" style="display:block;font-size:28px;margin-bottom:8px;color:var(--text-faint);"></i>
+                    No shifts defined yet. Create one using the form.
+                  </td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Edit Shift Modal -->
+<div class="modal-overlay hidden" id="editShiftOverlay" onclick="if(event.target===this)this.classList.add('hidden')">
+  <div class="modal-box" style="max-width:450px;">
+    <div class="modal-header">
+      <h3>Edit Shift</h3>
+      <button type="button" class="modal-close" onclick="document.getElementById('editShiftOverlay').classList.add('hidden')">&times;</button>
+    </div>
+    <form hx-post="{% url 'cms:cms-shift-save' %}" hx-target="#tab-content" hx-swap="innerHTML">
+      {% csrf_token %}
+      <input type="hidden" name="shift_id" id="editShiftId">
+      <div class="form-group">
+        <label class="fw-bold small">Shift Name</label>
+        <input type="text" name="name" id="editName" class="form-control" required>
+      </div>
+      <div class="form-group">
+        <label class="fw-bold small">Code</label>
+        <input type="text" name="code" id="editCode" class="form-control" required maxlength="10" style="text-transform:uppercase;">
+      </div>
+      <div style="display:flex;gap:12px;margin-bottom:14px;">
+        <div style="flex:1;">
+          <label class="fw-bold small" style="display:block;margin-bottom:4px;">Start Time</label>
+          <input type="time" name="start_time" id="editStart" class="form-control" required>
+        </div>
+        <div style="flex:1;">
+          <label class="fw-bold small" style="display:block;margin-bottom:4px;">End Time</label>
+          <input type="time" name="end_time" id="editEnd" class="form-control" required>
+        </div>
+      </div>
+      <div class="form-check mb-3">
+        <input type="checkbox" name="is_flexible_24h" class="form-check-input" id="editFlexible24" onchange="shiftFlexToggle('edit')">
+        <label class="form-check-label" for="editFlexible24">Flexible 24-hour shift — any first clock-in time; no late mark</label>
+      </div>
+      <div style="display:flex;gap:12px;margin-bottom:14px;"><div style="flex:1;"><label class="fw-bold small">Target Duty Hours</label><input type="number" name="duty_hours" id="editDutyHours" class="form-control" min="0.5" max="10" step="0.5" required></div><div style="flex:1;"><label class="fw-bold small">Break Minutes</label><input type="number" name="break_duration_minutes" id="editBreakMinutes" class="form-control" min="0" max="720"></div></div>
+      <div class="form-group"><label class="fw-bold small">Late Grace Minutes</label><input type="number" name="late_grace_minutes" id="editGraceMinutes" class="form-control" min="0" max="240"></div>
+      <div class="form-check mb-3">
+        <input type="checkbox" name="is_active" class="form-check-input" id="editActive">
+        <label class="form-check-label" for="editActive">Active</label>
+      </div>
+      <div class="form-actions">
+        <button type="button" class="btn btn-ghost btn-sm" onclick="document.getElementById('editShiftOverlay').classList.add('hidden')">Cancel</button>
+        <button type="submit" class="btn btn-primary btn-sm"><i class="bi bi-check-circle me-1"></i> Update Shift</button>
+      </div>
+    </form>
+  </div>
+</div>
+<script>
+function shiftFlexToggle(prefix){var f=document.getElementById(prefix==='new'?'newFlexible24':'editFlexible24'),s=document.getElementById(prefix==='new'?'newShiftStart':'editStart'),e=document.getElementById(prefix==='new'?'newShiftEnd':'editEnd');s.disabled=e.disabled=f.checked;s.required=e.required=!f.checked;if(f.checked){s.value=e.value='00:00';}}
+</script>

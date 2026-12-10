@@ -1,0 +1,272 @@
+{% load static common_filters %}
+<div class="dash-page-header">
+  <div>
+    <h1 class="dash-title"><i class="bi bi-calendar2-week" style="color:#3b82f6;"></i> Duty Roster</h1>
+    <p class="dash-sub">Daily, Weekly &amp; Monthly Shift Schedule Management</p>
+  </div>
+  <div class="dash-header-actions">
+    <a class="btn btn-ghost btn-sm" hx-get="{% url 'cms:cms-my-roster' %}" hx-target="#tab-content" hx-swap="innerHTML">
+      <i class="bi bi-person-bounding-box me-1"></i> My Roster
+    </a>
+    {% if user.is_admin %}
+      <a class="btn btn-primary btn-sm ms-2" hx-get="{% url 'cms:cms-roster-weekly-builder' %}" hx-target="#tab-content" hx-swap="innerHTML">
+        <i class="bi bi-pencil-square me-1"></i> Weekly Builder
+      </a>
+      <a class="btn btn-outline-secondary btn-sm ms-2" hx-get="{% url 'cms:cms-shift-manage' %}" hx-target="#tab-content" hx-swap="innerHTML">
+        <i class="bi bi-gear me-1"></i> Shifts
+      </a>
+      <form class="d-inline-flex align-items-center gap-2 ms-2" hx-post="{% url 'cms:cms-roster-apply-flexible-all' %}" hx-target="#tab-content" hx-swap="innerHTML" onsubmit="return confirm('Apply the flexible 24-hour roster to all active employees for this month? Existing shifts will be kept, and flexible assignments will fill only empty employee-days from today onward.');">
+        {% csrf_token %}<input type="month" name="month" class="form-control form-control-sm" value="{{ today|date:'Y-m' }}" required style="width:auto;">
+        <button class="btn btn-outline-primary btn-sm" type="submit"><i class="bi bi-people me-1"></i>Flexible roster for all</button>
+      </form>
+    {% endif %}
+  </div>
+</div>
+
+{% with palette='#2563eb,#059669,#d97706,#dc2626,#7c3aed,#0891b2,#db2777'|split:',' %}
+
+<!-- View Mode Tabs -->
+<div class="view-tabs">
+  <a class="btn {% if view_mode == 'day' %}btn-primary{% else %}btn-ghost{% endif %}" hx-get="{% url 'cms:cms-roster' %}?view=day" hx-target="#tab-content" hx-swap="innerHTML">
+    <i class="bi bi-calendar-day me-1"></i>Daily
+  </a>
+  <a class="btn {% if view_mode == 'week' %}btn-primary{% else %}btn-ghost{% endif %}" hx-get="{% url 'cms:cms-roster' %}?view=week" hx-target="#tab-content" hx-swap="innerHTML">
+    <i class="bi bi-calendar-week me-1"></i>Weekly
+  </a>
+  <a class="btn {% if view_mode == 'month' %}btn-primary{% else %}btn-ghost{% endif %}" hx-get="{% url 'cms:cms-roster' %}?view=month" hx-target="#tab-content" hx-swap="innerHTML">
+    <i class="bi bi-calendar3 me-1"></i>Monthly
+  </a>
+</div>
+
+{% if view_mode == 'day' %}
+
+<!-- Day Toolbar -->
+<div class="toolbar-row">
+  <div class="d-flex align-items-center gap-2">
+    <a class="btn btn-outline-secondary btn-sm" hx-get="{% url 'cms:cms-roster' %}?view=day&day={{ prev_day }}" hx-target="#tab-content" hx-swap="innerHTML">
+      <i class="bi bi-chevron-left"></i>
+    </a>
+    <span class="fw-bold fs-6 px-2">{{ day_label }}</span>
+    <a class="btn btn-outline-secondary btn-sm" hx-get="{% url 'cms:cms-roster' %}?view=day&day={{ next_day }}" hx-target="#tab-content" hx-swap="innerHTML">
+      <i class="bi bi-chevron-right"></i>
+    </a>
+    {% if not is_today %}
+      <a class="btn btn-outline-primary btn-sm ms-2" hx-get="{% url 'cms:cms-roster' %}?view=day" hx-target="#tab-content" hx-swap="innerHTML">
+        <i class="bi bi-calendar-check me-1"></i>Today
+      </a>
+    {% endif %}
+  </div>
+</div>
+
+<div class="roster-day-view">
+  {% for shift in shifts %}
+    <div class="rd-shift-card" style="border-left:4px solid {{ palette|list_index:forloop.counter0 }};">
+      <div class="rd-shift-header">
+        <span class="rd-shift-code" style="background:{{ palette|list_index:forloop.counter0 }};">{{ shift.code }}</span>
+        <span class="rd-shift-name">{{ shift.name }}</span>
+        <span class="rd-shift-time">{{ shift.start_time|time:'H:i' }} – {{ shift.end_time|time:'H:i' }}</span>
+        <span class="chip ms-auto" style="font-size:11px;">{{ rosters_by_shift|get_item:shift.id|length }}</span>
+      </div>
+      <div class="rd-shift-body">
+        {% with shift_rosters=rosters_by_shift|get_item:shift.id %}
+          {% for r in shift_rosters %}
+            <div class="rd-employee-chip" title="{{ r.note|default:'' }}">
+              <span class="rd-emp-avatar">{{ r.employee.full_name|first|upper }}</span>
+              <span class="rd-emp-name">{{ r.employee.full_name }}</span>
+              {% if r.note %}<span class="rd-emp-note"><i class="bi bi-info-circle"></i></span>{% endif %}
+              {% if user.is_admin %}
+                <button class="rd-del-btn" onclick="if(confirm('Remove {{ r.employee.full_name }}?')){htmx.ajax('POST', '{% url 'cms:cms-roster-delete' pk=r.id %}', {target:'#tab-content', swap:'innerHTML', values:{csrfmiddlewaretoken:'{{ csrf_token }}'}})}">&#x2715;</button>
+              {% endif %}
+            </div>
+          {% empty %}
+            <span class="rd-empty">No assignments</span>
+          {% endfor %}
+        {% endwith %}
+      </div>
+    </div>
+  {% endfor %}
+</div>
+
+{% elif view_mode == 'week' %}
+
+<!-- Week Toolbar -->
+<div class="toolbar-row">
+  <div class="d-flex align-items-center gap-2">
+    <a class="btn btn-outline-secondary btn-sm" hx-get="{% url 'cms:cms-roster' %}?view=week&week_start={{ prev_week }}" hx-target="#tab-content" hx-swap="innerHTML">
+      <i class="bi bi-chevron-left"></i>
+    </a>
+    <span class="fw-bold fs-6 px-2">{{ week_label }}</span>
+    <a class="btn btn-outline-secondary btn-sm" hx-get="{% url 'cms:cms-roster' %}?view=week&week_start={{ next_week }}" hx-target="#tab-content" hx-swap="innerHTML">
+      <i class="bi bi-chevron-right"></i>
+    </a>
+    <a class="btn btn-outline-primary btn-sm ms-2" hx-get="{% url 'cms:cms-roster' %}?view=week&week_start={{ today|date:'Y-m-d' }}" hx-target="#tab-content" hx-swap="innerHTML">
+      <i class="bi bi-calendar-check me-1"></i>This Week
+    </a>
+  </div>
+</div>
+
+<div class="roster-week-grid">
+  <div class="rg-header rg-corner"></div>
+  {% for day in days %}
+    <div class="rg-header rg-day-col{% if day.is_today %} rg-today-header{% endif %}">
+      <span class="rg-day-name">{{ day.label }}</span>
+      <span class="rg-day-date">{{ day.day }}</span>
+    </div>
+  {% endfor %}
+
+  {% for shift in shifts %}
+    <div class="rg-row-label">
+      <span class="rg-shift-code" style="background:{{ palette|list_index:forloop.counter0 }};">{{ shift.code }}</span>
+      <span class="rg-shift-name">{{ shift.name }}</span>
+      <span class="rg-shift-time">{{ shift.start_time|time:'H:i' }}–{{ shift.end_time|time:'H:i' }}</span>
+    </div>
+    {% for day in days %}
+      {% with day_key=day.date|date:'Y-m-d' %}
+      {% with day_rosters=roster_grid|get_item:day_key %}
+      {% with shift_rosters=day_rosters|get_item:shift.id %}
+      <div class="rg-cell{% if day.is_today %} rg-cell-today{% endif %}">
+        {% for r in shift_rosters %}
+          {% with shift_idx=forloop.parentloop.parentloop.counter0 %}
+          <div class="rg-chip" style="border-left:3px solid {{ palette|list_index:shift_idx }};" title="{{ r.employee.full_name }} — {{ r.note|default:shift.name }}">
+            <span class="rg-chip-name">{{ r.employee.full_name }}</span>
+            {% if user.is_admin %}
+              <button class="rg-chip-del" onclick="if(confirm('Remove {{ r.employee.full_name }} from {{ shift.name }} on {{ day.date }}?')){htmx.ajax('POST', '{% url 'cms:cms-roster-delete' pk=r.id %}', {target:'#tab-content', swap:'innerHTML', values:{csrfmiddlewaretoken:'{{ csrf_token }}'}})}">&#x2715;</button>
+            {% endif %}
+          </div>
+          {% endwith %}
+        {% empty %}
+          <span class="rg-empty">—</span>
+        {% endfor %}
+      </div>
+      {% endwith %}
+      {% endwith %}
+      {% endwith %}
+    {% endfor %}
+  {% endfor %}
+</div>
+
+{% elif view_mode == 'month' %}
+
+<!-- Month Toolbar -->
+<div class="toolbar-row">
+  <form hx-get="{% url 'cms:cms-roster' %}" hx-target="#tab-content" hx-swap="innerHTML" class="d-flex align-items-center gap-2" style="margin:0;">
+    <input type="hidden" name="view" value="month">
+    <label class="fw-bold small text-muted" style="white-space:nowrap;">Month</label>
+    <input type="month" name="month" value="{{ month_year }}" class="form-control" style="width:170px;"
+           onchange="this.form.dispatchEvent(new Event('submit', {bubbles:true}))">
+  </form>
+  <div class="d-flex align-items-center gap-2">
+    <a class="btn btn-outline-secondary btn-sm" hx-get="{% url 'cms:cms-roster' %}?view=month&year={{ prev_year }}&month={{ prev_month }}" hx-target="#tab-content" hx-swap="innerHTML">
+      <i class="bi bi-chevron-left"></i>
+    </a>
+    <span class="fw-bold px-2">{{ month_label }}</span>
+    <a class="btn btn-outline-secondary btn-sm" hx-get="{% url 'cms:cms-roster' %}?view=month&year={{ next_year }}&month={{ next_month }}" hx-target="#tab-content" hx-swap="innerHTML">
+      <i class="bi bi-chevron-right"></i>
+    </a>
+  </div>
+</div>
+
+<div class="cal-grid">
+  <div class="cal-header">Mon</div>
+  <div class="cal-header">Tue</div>
+  <div class="cal-header">Wed</div>
+  <div class="cal-header">Thu</div>
+  <div class="cal-header">Fri</div>
+  <div class="cal-header">Sat</div>
+  <div class="cal-header">Sun</div>
+
+  {% for week in weeks %}
+    {% for day in week %}
+      {% if day %}
+        <div class="cal-day{% if day.date == today %} cal-today{% endif %}"
+             style="cursor:pointer;"
+             hx-get="{% url 'cms:cms-roster-day-edit' %}?date={{ day.date|date:'Y-m-d' }}"
+             hx-target="#dayEditorContainer" hx-swap="innerHTML">
+          <div class="cal-day-header" style="pointer-events:none;">
+            <span class="cal-day-num {% if day.date == today %}text-primary{% endif %}" style="font-weight:800;">{{ day.day }}</span>
+            {% if day.date == today %}
+              <span class="chip" style="background:#3b82f6;color:#fff;border:none;font-size:9px;">Today</span>
+            {% endif %}
+          </div>
+          <div class="cal-day-entries" style="pointer-events:none;">
+            {% for r in day.rosters %}
+              {% with shift_color=shift_colors|get_item:r.shift.id %}
+              <div class="entry-chip shadow-sm" style="{% if shift_color %}background-color: {{ shift_color }};{% endif %}" title="{{ r.employee.full_name }} ({{ r.shift.name }})">
+                <i class="bi bi-person-fill" style="font-size:9px;"></i> {{ r.employee.full_name }} – {{ r.shift.code }}
+              </div>
+              {% endwith %}
+            {% empty %}
+              <span style="color:var(--text-faint);font-size:10px;">—</span>
+            {% endfor %}
+          </div>
+        </div>
+      {% else %}
+        <div class="cal-day cal-day-empty"></div>
+      {% endif %}
+    {% endfor %}
+  {% endfor %}
+</div>
+{% endif %}
+
+{% endwith %}
+
+<div id="dayEditorContainer"></div>
+
+{% if user.is_admin %}
+<div class="modal-overlay hidden" id="rosterFormOverlay" onclick="if(event.target===this)this.classList.add('hidden')">
+  <div class="modal-box" style="max-width:550px;">
+    <div class="modal-header">
+      <h3>Assign New Duty Roster</h3>
+      <button type="button" class="modal-close" onclick="document.getElementById('rosterFormOverlay').classList.add('hidden')">&times;</button>
+    </div>
+    <form hx-post="{% url 'cms:cms-roster-save' %}" hx-target="#tab-content" hx-swap="innerHTML">
+      {% csrf_token %}
+      <div class="form-group">
+        <label class="fw-bold">Month</label>
+        <input type="month" name="month" class="form-control" required value="{{ today|date:'Y-m' }}">
+      </div>
+      <div class="form-group">
+        <label class="fw-bold">Weekdays</label>
+        <div style="background:var(--bg-card);border:1px solid var(--border);border-radius:6px;padding:10px;">
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <span class="chip" style="font-size:10px;padding:1px 8px;">Mon</span>
+            <span class="chip" style="font-size:10px;padding:1px 8px;">Tue</span>
+            <span class="chip" style="font-size:10px;padding:1px 8px;">Wed</span>
+            <span class="chip" style="font-size:10px;padding:1px 8px;">Thu</span>
+            <span class="chip" style="font-size:10px;padding:1px 8px;">Fri</span>
+            <span class="chip" style="font-size:10px;padding:1px 8px;">Sat</span>
+            <span class="chip" style="font-size:10px;padding:1px 8px;">Sun</span>
+          </div>
+          <small class="text-muted mt-1" style="display:block;">All 7 days will be assigned automatically</small>
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="fw-bold">Shifts <span class="small text-muted">(Multi-select)</span></label>
+        <select name="shift_ids" class="form-select" multiple required size="5">
+          {% for s in shifts %}
+            <option value="{{ s.id }}">{{ s.name }} ({{ s.code }}: {{ s.start_time|time:'H:i' }}–{{ s.end_time|time:'H:i' }})</option>
+          {% endfor %}
+        </select>
+        <small class="text-muted">Hold Ctrl (or Cmd) to select multiple shifts</small>
+      </div>
+      <div class="form-group">
+        <label class="fw-bold">Employees <span class="small text-muted">(Multi-select)</span></label>
+        <select name="employee_ids" class="form-select" multiple required size="6">
+          {% for e in employees %}
+            <option value="{{ e.id }}">{{ e.full_name }} ({{ e.designation|default:e.username }})</option>
+          {% endfor %}
+        </select>
+        <small class="text-muted">Hold Ctrl (or Cmd) to select multiple employees</small>
+      </div>
+      <div class="form-group">
+        <label class="fw-bold">Note <span class="small text-muted">(Optional)</span></label>
+        <input type="text" name="note" class="form-control" placeholder="Special instructions or notes">
+      </div>
+      <div class="form-actions">
+        <button type="button" class="btn btn-ghost btn-sm" onclick="document.getElementById('rosterFormOverlay').classList.add('hidden')">Cancel</button>
+        <button type="submit" class="btn btn-primary btn-sm"><i class="bi bi-check-circle me-1"></i> Save Roster</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endif %}
